@@ -1153,19 +1153,11 @@ actor CleaningEngine {
         }
     }
 
-    /// Allows the app uninstaller to escalate only the protected roots it owns:
-    /// app bundles, package receipts, and launch plists. This intentionally
-    /// stays narrower than the normal cleaner allow-list.
+    /// Allows the app uninstaller to escalate only the protected roots it
+    /// owns, and only their direct children. The shape rules live in
+    /// `UninstallEscalationPolicy` so they can be tested without the cleaner.
     private func isSafeUninstallEscalationPath(_ path: String) -> Bool {
-        let normalized = (path as NSString).standardizingPath
-        let home = fileManager.homeDirectoryForCurrentUser.path
-
-        return isAppBundlePath(normalized, rootedAt: "/Applications")
-            || isAppBundlePath(normalized, rootedAt: "\(home)/Applications")
-            || isReceiptPath(normalized, rootedAt: "/private/var/db/receipts")
-            || isReceiptPath(normalized, rootedAt: "/var/db/receipts")
-            || isPlistUnder(normalized, root: "/Library/LaunchDaemons")
-            || isPlistUnder(normalized, root: "/Library/LaunchAgents")
+        UninstallEscalationPolicy.allows(path, home: homeDirectory.path)
     }
 
     private func isAppBundlePath(_ path: String, rootedAt root: String) -> Bool {
@@ -1177,18 +1169,6 @@ actor CleaningEngine {
         return relative.split(separator: "/").contains { component in
             component.lowercased().hasSuffix(".app")
         }
-    }
-
-    private func isReceiptPath(_ path: String, rootedAt root: String) -> Bool {
-        let parent = ((path as NSString).deletingLastPathComponent as NSString).standardizingPath
-        guard parent == (root as NSString).standardizingPath else { return false }
-        let ext = (path as NSString).pathExtension.lowercased()
-        return ext == "plist" || ext == "bom"
-    }
-
-    private func isPlistUnder(_ path: String, root: String) -> Bool {
-        let parent = ((path as NSString).deletingLastPathComponent as NSString).standardizingPath
-        return parent == (root as NSString).standardizingPath && (path as NSString).pathExtension.lowercased() == "plist"
     }
 
     private func isInside(_ path: String, root: String) -> Bool {

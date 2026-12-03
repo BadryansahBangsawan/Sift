@@ -21,17 +21,23 @@ struct AppCondition: Codable {
     let excludeTerms: [String]
     let forceIncludePaths: [URL]?
     let forceExcludePaths: [URL]?
+    /// Home-relative container roots whose direct children may belong to this
+    /// app (e.g. JetBrains' shared product directories). Children are matched
+    /// like any other artifact; the root itself is never offered.
+    let sharedContainerSubtrees: [String]?
 
     init(
         bundleID: String,
         includeTerms: [String],
         excludeTerms: [String],
         forceIncludePaths: [String]? = nil,
-        forceExcludePaths: [String]? = nil
+        forceExcludePaths: [String]? = nil,
+        sharedContainerSubtrees: [String]? = nil
     ) {
         self.bundleID = bundleID.normalizedForMatching()
         self.includeTerms = includeTerms.map { $0.normalizedForMatching() }
         self.excludeTerms = excludeTerms.map { $0.normalizedForMatching() }
+        self.sharedContainerSubtrees = sharedContainerSubtrees
         self.forceIncludePaths = forceIncludePaths?.compactMap { path in
             let url = URL(fileURLWithPath: path)
             return FileManager.default.fileExists(atPath: url.path) ? url : nil
@@ -124,9 +130,11 @@ let appConditions: [AppCondition] = [
     // ---------------------------------------------------------------
 
     // Zoom: uses "us.zoom.xos" bundle but files are often named just "zoom".
+    // A bare "zoom" include term would also match unrelated *zoom* files, so
+    // only Zoom's own on-disk names match.
     AppCondition(
         bundleID: "us.zoom.xos",
-        includeTerms: ["zoom"],
+        includeTerms: ["zoomus", "zoomupdater", "zoomchat", "zoomclips", "uszoom"],
         excludeTerms: []
     ),
 
@@ -141,19 +149,34 @@ let appConditions: [AppCondition] = [
     // Web Browsers
     // ---------------------------------------------------------------
 
-    // Brave Browser
+    // Brave Browser. "brave" is the vendor as well as the app, and matching
+    // the vendor folder wholesale also offers every Brave product's data. The
+    // product name keeps the profile folders (under BraveSoftware) while the
+    // shared vendor directory is never a row of its own.
     AppCondition(
         bundleID: "com.brave.browser",
-        includeTerms: ["brave"],
+        includeTerms: ["bravebrowser"],
         excludeTerms: []
     ),
 
-    // Google Chrome: include "google" and "chrome" but exclude iTerm's chromefeaturestate
-    // and unrelated "monochrome" matches.
+    // Google Chrome. "google" is deliberately not an include term: it is the
+    // vendor, not the app, and would pull DriveFS, GoogleUpdater, Keystone and
+    // Chrome for Testing into an uninstall of Chrome.
     AppCondition(
         bundleID: "com.google.chrome",
-        includeTerms: ["google", "chrome"],
-        excludeTerms: ["iterm", "chromefeaturestate", "monochrome"]
+        includeTerms: ["chrome"],
+        excludeTerms: ["iterm", "chromefeaturestate", "monochrome", "fortesting", "chrometesting"]
+    ),
+
+    // Chrome for Testing is a separate install with its own bundle id. Exact
+    // conditions win over family rules, so its folders survive the stable
+    // Channel's "for testing" exclusion above. Only the testing-specific name
+    // is included: a bare "chrome" term would pull stable Chrome's profile
+    // into this app's uninstall.
+    AppCondition(
+        bundleID: "com.google.chrome.for.testing",
+        includeTerms: ["chromefortesting"],
+        excludeTerms: []
     ),
 
     // Microsoft Edge: exclude other Microsoft products that share the "com.microsoft" prefix.
@@ -227,16 +250,18 @@ let appConditions: [AppCondition] = [
         excludeTerms: []
     ),
 
-    // JetBrains IDEs (IntelliJ, PyCharm, WebStorm, etc.): share common directories.
-    // The bundle ID prefix "jetbrains" matches all JetBrains products.
+    // JetBrains IDEs (IntelliJ, PyCharm, WebStorm, etc.) share these roots
+    // with every other JetBrains product. Only subfolders whose product prefix
+    // belongs to this IDE (e.g. IntelliJIdea2025.2) may be offered; the shared
+    // root and its shared caches (jcef*) are never rows.
     AppCondition(
         bundleID: "jetbrains",
-        includeTerms: ["jcef"],
+        includeTerms: [],
         excludeTerms: [],
-        forceIncludePaths: [
-            "\(home)/Library/Application Support/JetBrains/",
-            "\(home)/Library/Caches/JetBrains/",
-            "\(home)/Library/Logs/JetBrains/"
+        sharedContainerSubtrees: [
+            "Library/Application Support/JetBrains",
+            "Library/Caches/JetBrains",
+            "Library/Logs/JetBrains"
         ]
     ),
 
