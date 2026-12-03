@@ -53,7 +53,7 @@ Sift started as a fork of PureMac, the open-source Mac cleaner by [Moamen Basel]
 
 ## Install
 
-Download `Sift-4.2.1.dmg` from the [latest release](https://github.com/BadryansahBangsawan/Sift/releases/latest) and drag Sift to Applications. From 4.2.0 on, Sift updates itself; 4.1.2 and older need this one manual download.
+Download `Sift-4.2.2.dmg` from the [latest release](https://github.com/BadryansahBangsawan/Sift/releases/latest) and drag Sift to Applications. From 4.2.0 on, Sift updates itself; 4.1.2 and older need this one manual download.
 
 This release is not notarized by Apple yet, so macOS stops it the first time you open it:
 
