@@ -24,7 +24,8 @@ enum UninstallEscalationPolicy {
     static func allows(
         _ path: String,
         home: String = FileManager.default.homeDirectoryForCurrentUser.path,
-        isDirectory: (String) -> Bool = UninstallEscalationPolicy.isDirectory
+        isDirectory: (String) -> Bool = UninstallEscalationPolicy.isDirectory,
+        exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
     ) -> Bool {
         guard !path.isEmpty, path.hasPrefix("/"), !path.contains("\0") else { return false }
 
@@ -64,7 +65,9 @@ enum UninstallEscalationPolicy {
             let lowered = name.lowercased()
             if lowered == "apple" || lowered.hasPrefix("com.apple.") { return false }
             if protectedApplicationSupportNames.contains(lowered) { return false }
-            return true
+            // Only app folders: an existing direct child that is a file is
+            // not an app's support folder.
+            return !exists(normalized) || isDirectory(normalized)
         }
         return false
     }

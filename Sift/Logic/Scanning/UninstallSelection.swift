@@ -75,7 +75,8 @@ enum UninstallSelection {
         default:
             break
         }
-        if suffix.hasPrefix("helper") || suffix.hasPrefix("shipit") {
+        for helper in ["helper", "shipit"]
+        where suffix == helper || suffix.hasPrefix(helper + ".") || suffix.hasPrefix(helper + " ") {
             return true
         }
         return isByHostUUIDPlist(suffix)

@@ -129,4 +129,22 @@ final class UninstallEscalationPolicyTests: XCTestCase {
             )
         )
     }
+
+    func testApplicationSupportChildMustBeAFolder() {
+        XCTAssertFalse(
+            UninstallEscalationPolicy.allows(
+                "/Library/Application Support/not-a-folder",
+                isDirectory: { _ in false },
+                exists: { _ in true }
+            ),
+            "Only an app's support folder may be escalated, not a loose file"
+        )
+        XCTAssertTrue(
+            UninstallEscalationPolicy.allows(
+                "/Library/Application Support/FixtureApp",
+                isDirectory: { _ in true },
+                exists: { _ in true }
+            )
+        )
+    }
 }

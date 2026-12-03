@@ -56,6 +56,7 @@ final class UninstallSelectionTests: XCTestCase {
             "/Users/fixture/Library/Preferences/org.mozilla.firefox.nightly.plist",
             "/Users/fixture/Library/Preferences/org.mozilla.firefox.helper.plist",
             "/Users/fixture/Library/Preferences/org.mozilla.firefox.ShipIt.plist",
+            "/Users/fixture/Library/Preferences/org.mozilla.firefox.helper-notes.plist",
         ].map(URL.init(fileURLWithPath:)))
         let selection = UninstallSelection.defaultSelection(
             from: urls,
@@ -72,6 +73,10 @@ final class UninstallSelectionTests: XCTestCase {
         )
         XCTAssertTrue(
             selection.contains(URL(fileURLWithPath: "/Users/fixture/Library/Preferences/org.mozilla.firefox.ShipIt.plist"))
+        )
+        XCTAssertFalse(
+            selection.contains(URL(fileURLWithPath: "/Users/fixture/Library/Preferences/org.mozilla.firefox.helper-notes.plist")),
+            "Only an exact helper/ShipIt suffix is high confidence"
         )
     }
 
