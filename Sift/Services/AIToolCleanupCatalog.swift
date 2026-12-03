@@ -178,7 +178,7 @@ enum AIToolCleanupCatalog {
         // `~/.gemini/tmp/<hash>/`, so the row is history, not cache.
         add(
             ".gemini/tmp",
-            String(localized: "Gemini CLI Temp Files (Optional)"),
+            String(localized: "Gemini CLI Temp Files"),
             tool: .gemini,
             isOptIn: true,
             note: String(localized: "Chat transcripts and /chat save checkpoints live here — not selected by default")

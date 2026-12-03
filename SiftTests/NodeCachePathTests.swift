@@ -64,6 +64,51 @@ final class NodeCachePathTests: XCTestCase {
         )
     }
 
+    func testOnlyTheExactDefaultParentIsTreatedAsExpected() {
+        let home = "/Users/example"
+
+        XCTAssertTrue(
+            ScanEngine.isParentOfApprovedNodeCacheRoot(
+                "/Users/example/.npm",
+                manager: .npm,
+                home: home
+            ),
+            "npm reports its default ~/.npm root, which is expected, not hostile"
+        )
+
+        let rejected = [
+            "",
+            "/",
+            "/Users",
+            "/Users/example",
+            "~/.npm",
+            "/Users/example/.npm/..",
+            "/Users/example/.npm/foo",
+            "/Users/example/Library",
+            "/Users/example/Library/Caches",
+        ]
+        for candidate in rejected {
+            XCTAssertFalse(
+                ScanEngine.isParentOfApprovedNodeCacheRoot(candidate, manager: .npm, home: home),
+                candidate
+            )
+        }
+        XCTAssertFalse(
+            ScanEngine.isParentOfApprovedNodeCacheRoot(
+                "/Users/example/Library/Caches",
+                manager: .yarn,
+                home: home
+            )
+        )
+        XCTAssertFalse(
+            ScanEngine.isParentOfApprovedNodeCacheRoot(
+                "/Users/example/Library/pnpm",
+                manager: .pnpm,
+                home: home
+            )
+        )
+    }
+
     func testValidationRejectsBroadParentsRelativePathsAndTraversal() {
         let home = "/Users/example"
         let rejected = [

@@ -60,6 +60,80 @@ final class ContainerCacheSelectionTests: XCTestCase {
         XCTAssertNil(stoppedRow.note)
     }
 
+    func testUUIDNamedAppleContainerUsesTheMetadataIdentifier() async throws {
+        let container = "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"
+        let cache = "Library/Containers/\(container)/Data/Library/Caches"
+        try createFile("\(cache)/blob")
+        try writeMetadata(
+            "Library/Containers/\(container)/.com.apple.containermanagerd.metadata.plist",
+            ["MCMMetadataIdentifier": "com.apple.photoanalysisd"]
+        )
+
+        let scan = await makeScanner(isRunning: { _ in false }).scanCategory(.userCache)
+        let row = try XCTUnwrap(scan.items.first { $0.path == path(cache) })
+
+        XCTAssertFalse(row.isSelected, "A UUID-named Apple container is still a system cache")
+        XCTAssertNotNil(row.note)
+    }
+
+    func testUUIDNamedRunningContainerUsesTheMetadataIdentifier() async throws {
+        let container = "11111111-2222-3333-4444-555555555555"
+        let cache = "Library/Containers/\(container)/Data/Library/Caches"
+        try createFile("\(cache)/blob")
+        try writeMetadata(
+            "Library/Containers/\(container)/.com.apple.containermanagerd.metadata.plist",
+            ["MCMMetadataIdentifier": "com.example.running"]
+        )
+
+        let scan = await makeScanner(isRunning: { $0 == "com.example.running" }).scanCategory(.userCache)
+        let row = try XCTUnwrap(scan.items.first { $0.path == path(cache) })
+
+        XCTAssertFalse(row.isSelected, "The app that owns a UUID-named container is still running")
+        XCTAssertNotNil(row.note)
+    }
+
+    func testUUIDNamedStoppedThirdPartyContainerStaysSelected() async throws {
+        let container = "99999999-8888-7777-6666-555555555555"
+        let cache = "Library/Containers/\(container)/Data/Library/Caches"
+        try createFile("\(cache)/blob")
+        try writeMetadata(
+            "Library/Containers/\(container)/.com.apple.containermanagerd.metadata.plist",
+            ["MCMMetadataIdentifier": "com.example.stopped"]
+        )
+
+        let scan = await makeScanner(isRunning: { _ in false }).scanCategory(.userCache)
+        let row = try XCTUnwrap(scan.items.first { $0.path == path(cache) })
+
+        XCTAssertTrue(row.isSelected)
+        XCTAssertNil(row.note)
+    }
+
+    func testGroupContainerCreatorDecidesSelection() async throws {
+        let apple = "Library/Group Containers/6N38VWS5BX.groups.com.example.media/Library/Caches"
+        let running = "Library/Group Containers/6N38VWS5BX.groups.com.example.notes/Library/Caches"
+        try createFile("\(apple)/blob")
+        try createFile("\(running)/blob")
+        try writeMetadata(
+            "Library/Group Containers/6N38VWS5BX.groups.com.example.media/.com.apple.containermanagerd.metadata.plist",
+            ["MCMMetadataCreator": "com.apple.podcasts.widget"]
+        )
+        try writeMetadata(
+            "Library/Group Containers/6N38VWS5BX.groups.com.example.notes/.com.apple.containermanagerd.metadata.plist",
+            ["MCMMetadataCreator": "com.example.running"]
+        )
+
+        let scan = await makeScanner(isRunning: { $0 == "com.example.running" }).scanCategory(.userCache)
+        let byPath = Dictionary(uniqueKeysWithValues: scan.items.map { ($0.path, $0) })
+
+        let appleRow = try XCTUnwrap(byPath[path(apple)])
+        XCTAssertFalse(appleRow.isSelected, "An Apple-owned group container is a system cache")
+        XCTAssertNotNil(appleRow.note)
+
+        let runningRow = try XCTUnwrap(byPath[path(running)])
+        XCTAssertFalse(runningRow.isSelected, "The app that created the group container is running")
+        XCTAssertNotNil(runningRow.note)
+    }
+
     func testThirdPartyGroupContainerCacheStaysSelected() async throws {
         let cache = "Library/Group Containers/group.com.example.app/Library/Caches"
         try createFile("\(cache)/blob", size: 2 * 1024 * 1024)
@@ -74,6 +148,13 @@ final class ContainerCacheSelectionTests: XCTestCase {
 
     private func makeScanner(isRunning: @escaping (String) -> Bool) -> ScanEngine {
         ScanEngine(homeDirectory: home, tmpRoots: [], isAppRunning: isRunning)
+    }
+
+    private func writeMetadata(_ relative: String, _ values: [String: String]) throws {
+        let url = URL(fileURLWithPath: path(relative))
+        try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let data = try PropertyListSerialization.data(fromPropertyList: values, format: .xml, options: 0)
+        try data.write(to: url)
     }
 
     private func path(_ relative: String) -> String {

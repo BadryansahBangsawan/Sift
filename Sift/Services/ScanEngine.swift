@@ -299,10 +299,16 @@ actor ScanEngine {
                 // geolocation; third-party caches are live while the app runs.
                 // Both stay visible but start unselected so a default clean
                 // never pulls the rug from under a running system daemon.
-                let isAppleOwned = Self.isAppleOwnedContainerIdentifier(container)
-                let isRunning = !isAppleOwned
-                    && !root.hasSuffix("Group Containers")
-                    && isAppRunning(container)
+                let isGroupContainer = root.hasSuffix("Group Containers")
+                let owner = Self.containerOwnerIdentifier(
+                    container: container,
+                    at: root,
+                    isGroupContainer: isGroupContainer,
+                    fileManager: fileManager
+                )
+                let isAppleOwned = Self.isAppleOwnedContainerIdentifier(owner)
+                    || Self.isAppleOwnedContainerIdentifier(container)
+                let isRunning = !isAppleOwned && isAppRunning(owner)
                 let note: String?
                 if isRunning {
                     note = String(localized: "Quit the app to clean this cache.")
@@ -341,6 +347,29 @@ actor ScanEngine {
         let uniqueItems = deduplicatedItems(items)
         let totalSize = uniqueItems.reduce(0) { $0 + $1.size }
         return CategoryResult(category: .userCache, items: uniqueItems, totalSize: totalSize)
+    }
+
+    /// The bundle identifier that owns a sandbox container: a UUID-named app
+    /// container's `MCMMetadataIdentifier`, a group container's
+    /// `MCMMetadataCreator`, or the container name itself when the metadata
+    /// plist is missing or unreadable.
+    nonisolated static func containerOwnerIdentifier(
+        container: String,
+        at root: String,
+        isGroupContainer: Bool,
+        fileManager: FileManager
+    ) -> String {
+        let metadataURL = URL(fileURLWithPath: root)
+            .appendingPathComponent(container)
+            .appendingPathComponent(".com.apple.containermanagerd.metadata.plist")
+        let metadata = NSDictionary(contentsOf: metadataURL)
+        if isGroupContainer {
+            return metadata?["MCMMetadataCreator"] as? String ?? container
+        }
+        // Only UUID-named app containers need the plist; named containers are
+        // already the bundle identifier.
+        guard container.count == 36, container.contains("-") else { return container }
+        return metadata?["MCMMetadataIdentifier"] as? String ?? container
     }
 
     /// Whether a sandbox container identifier belongs to macOS itself:
@@ -1060,9 +1089,7 @@ actor ScanEngine {
         manager: NodeCacheManager
     ) -> String? {
         guard !isPreselectedNodeCacheRoot(path, manager: manager) else { return nil }
-        return String(
-            localized: "Deleting the store forces every project to re-download packages. Run `pnpm store prune` to remove only unreferenced ones — not selected by default"
-        )
+        return String(localized: "Deleting the store forces every project to re-download packages. Run `pnpm store prune` to remove only unreferenced ones — not selected by default")
     }
 
     /// A detected cache path may be the parent of the approved roots: npm
@@ -1075,9 +1102,23 @@ actor ScanEngine {
     ) -> Bool {
         let standardized = (candidate.trimmingCharacters(in: .whitespacesAndNewlines) as NSString)
             .standardizingPath
-        guard standardized != "/" else { return false }
-        return approvedNodeCacheRoots(for: manager, home: home).contains {
-            ($0 as NSString).standardizingPath.hasPrefix(standardized + "/")
+        guard let defaultParent = Self.defaultNodeCacheParent(for: manager, home: home) else {
+            return false
+        }
+        return standardized == (defaultParent as NSString).standardizingPath
+    }
+
+    /// The single parent directory a manager reports as its default cache
+    /// root but that is not cleanable itself.
+    nonisolated static func defaultNodeCacheParent(
+        for manager: NodeCacheManager,
+        home: String
+    ) -> String? {
+        switch manager {
+        case .npm:
+            return "\((home as NSString).standardizingPath)/.npm"
+        case .yarn, .pnpm:
+            return nil
         }
     }
 
