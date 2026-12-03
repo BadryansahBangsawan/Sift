@@ -88,6 +88,12 @@ enum Render {
                 Term.bold(ByteCount.human(outcome.freedBytes))
                     + Term.dim(" removed across \(outcome.removed) item\(outcome.removed == 1 ? "" : "s")")
             )
+            if outcome.trashed > 0 {
+                print(
+                    Term.dim("\(outcome.trashed) moved to Trash — ")
+                        + Term.dim(ByteCount.human(outcome.trashedBytes) + " frees when it is emptied")
+                )
+            }
         }
 
         if !outcome.skipped.isEmpty {

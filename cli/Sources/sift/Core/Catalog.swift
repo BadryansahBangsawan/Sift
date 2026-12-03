@@ -6,6 +6,7 @@ struct Target {
     var selectedByDefault: Bool = true
 
     var contents: Bool = false
+    var movesToTrash: Bool = false
 }
 
 enum Catalog {
@@ -55,7 +56,7 @@ enum Catalog {
             Target(tool: "User logs", paths: [h("Library/Logs")], contents: true),
             Target(tool: "Saved application state", paths: [h("Library/Saved Application State")], selectedByDefault: false),
             Target(tool: "Xcode DerivedData", paths: [h("Library/Developer/Xcode/DerivedData")]),
-            Target(tool: "Xcode Archives", paths: [h("Library/Developer/Xcode/Archives")], selectedByDefault: false),
+            Target(tool: "Xcode Archives", paths: [h("Library/Developer/Xcode/Archives")], selectedByDefault: false, movesToTrash: true),
             Target(tool: "iOS DeviceSupport", paths: [h("Library/Developer/Xcode/iOS DeviceSupport")]),
             Target(tool: "watchOS DeviceSupport", paths: [h("Library/Developer/Xcode/watchOS DeviceSupport")]),
             Target(tool: "tvOS DeviceSupport", paths: [h("Library/Developer/Xcode/tvOS DeviceSupport")]),

@@ -12,6 +12,7 @@ struct ScanItem: Codable {
     let identity: FileIdentity?
 
     var selected: Bool = true
+    var movesToTrash: Bool = false
     var human: String { ByteCount.human(sizeBytes) }
 
     init(
@@ -19,13 +20,15 @@ struct ScanItem: Codable {
         sizeBytes: Int64,
         modified: Date?,
         identity: FileIdentity? = nil,
-        selected: Bool = true
+        selected: Bool = true,
+        movesToTrash: Bool = false
     ) {
         self.path = path
         self.sizeBytes = sizeBytes
         self.modified = modified
         self.identity = identity ?? Safety.fileIdentity(at: path)
         self.selected = selected
+        self.movesToTrash = movesToTrash
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -33,6 +36,7 @@ struct ScanItem: Codable {
         case sizeBytes
         case modified
         case selected
+        case movesToTrash
     }
 
     init(from decoder: Decoder) throws {
@@ -41,6 +45,7 @@ struct ScanItem: Codable {
         sizeBytes = try values.decode(Int64.self, forKey: .sizeBytes)
         modified = try values.decodeIfPresent(Date.self, forKey: .modified)
         selected = try values.decodeIfPresent(Bool.self, forKey: .selected) ?? true
+        movesToTrash = try values.decodeIfPresent(Bool.self, forKey: .movesToTrash) ?? false
         identity = nil
     }
 
@@ -50,6 +55,7 @@ struct ScanItem: Codable {
         try values.encode(sizeBytes, forKey: .sizeBytes)
         try values.encodeIfPresent(modified, forKey: .modified)
         try values.encode(selected, forKey: .selected)
+        try values.encode(movesToTrash, forKey: .movesToTrash)
     }
 }
 
