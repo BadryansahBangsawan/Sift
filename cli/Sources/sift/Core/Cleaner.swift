@@ -3,6 +3,9 @@ import Foundation
 struct CleanOutcome {
     var removed: Int = 0
     var freedBytes: Int64 = 0
+    var trashed: Int = 0
+    var trashedBytes: Int64 = 0
+    var trashedPaths: [String] = []
     var skipped: [(path: String, reason: String)] = []
     var failed: [(path: String, error: String)] = []
     var hadFailures: Bool { !failed.isEmpty || !skipped.isEmpty }
@@ -38,8 +41,13 @@ enum Cleaner {
                 continue
             }
             if dryRun {
-                out.removed += 1
-                out.freedBytes = adding(measurement.bytes, to: out.freedBytes)
+                if item.movesToTrash {
+                    out.trashed += 1
+                    out.trashedBytes = adding(measurement.bytes, to: out.trashedBytes)
+                } else {
+                    out.removed += 1
+                    out.freedBytes = adding(measurement.bytes, to: out.freedBytes)
+                }
                 continue
             }
             if Safety.hasSymlinkComponent(item.path) {
@@ -51,11 +59,27 @@ enum Cleaner {
                 continue
             }
             do {
-                try fm.removeItem(atPath: item.path)
-                let survivingIdentity = Safety.fileIdentity(at: item.path)
-                if survivingIdentity == expectedIdentity {
-                    out.failed.append((item.path, "item survived removal"))
+                if item.movesToTrash {
+                    var trashedURL: NSURL?
+                    try fm.trashItem(
+                        at: URL(fileURLWithPath: item.path),
+                        resultingItemURL: &trashedURL
+                    )
+                    guard Safety.fileIdentity(at: item.path) != expectedIdentity else {
+                        out.failed.append((item.path, "item survived removal"))
+                        continue
+                    }
+                    out.trashed += 1
+                    out.trashedBytes = adding(measurement.bytes, to: out.trashedBytes)
+                    if let trashedURL = trashedURL as URL? {
+                        out.trashedPaths.append(trashedURL.path)
+                    }
                 } else {
+                    try fm.removeItem(atPath: item.path)
+                    guard Safety.fileIdentity(at: item.path) != expectedIdentity else {
+                        out.failed.append((item.path, "item survived removal"))
+                        continue
+                    }
                     out.removed += 1
                     out.freedBytes = adding(measurement.bytes, to: out.freedBytes)
                 }

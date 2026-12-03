@@ -33,7 +33,8 @@ enum CategoryScanner {
             where measurements[i].status == .complete && measurements[i].bytes >= minSize {
             let item = ScanItem(path: c.path, sizeBytes: measurements[i].bytes,
                                 modified: DirSizer.modified(of: c.path),
-                                selected: targets[c.target].selectedByDefault)
+                                selected: targets[c.target].selectedByDefault,
+                                movesToTrash: targets[c.target].movesToTrash)
             itemsByTarget[c.target, default: []].append(item)
         }
         return targets.indices.compactMap { ti in

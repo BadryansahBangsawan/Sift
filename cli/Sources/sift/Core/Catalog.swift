@@ -6,6 +6,7 @@ struct Target {
     var selectedByDefault: Bool = true
 
     var contents: Bool = false
+    var movesToTrash: Bool = false
 }
 
 enum Catalog {
@@ -34,7 +35,9 @@ enum Catalog {
             Target(tool: "Bun", paths: [h(".bun/install/cache")]),
             Target(tool: "Deno", paths: [h("Library/Caches/deno"), h(".cache/deno")]),
             Target(tool: "mise", paths: [h(".cache/mise")]),
-            Target(tool: "Flutter / Dart pub", paths: [h(".pub-cache")]),
+            // `~/.pub-cache/bin` and `global_packages` hold user-installed
+            // global Dart tools; only the re-downloadable caches are junk.
+            Target(tool: "Flutter / Dart pub", paths: [h(".pub-cache/hosted"), h(".pub-cache/git")], selectedByDefault: false),
             Target(tool: "NuGet / .NET (~/.nuget — may hold local packages)", paths: [h(".nuget/packages"), h(".local/share/NuGet/http-cache")], selectedByDefault: false),
 
             Target(tool: "Swift Package Manager", paths: [h("Library/Caches/org.swift.swiftpm")]),
@@ -53,9 +56,9 @@ enum Catalog {
         [
 
             Target(tool: "User logs", paths: [h("Library/Logs")], contents: true),
-            Target(tool: "Saved application state", paths: [h("Library/Saved Application State")], selectedByDefault: false),
+            Target(tool: "Saved application state", paths: [h("Library/Saved Application State")], selectedByDefault: false, contents: true),
             Target(tool: "Xcode DerivedData", paths: [h("Library/Developer/Xcode/DerivedData")]),
-            Target(tool: "Xcode Archives", paths: [h("Library/Developer/Xcode/Archives")], selectedByDefault: false),
+            Target(tool: "Xcode Archives", paths: [h("Library/Developer/Xcode/Archives")], selectedByDefault: false, movesToTrash: true),
             Target(tool: "iOS DeviceSupport", paths: [h("Library/Developer/Xcode/iOS DeviceSupport")]),
             Target(tool: "watchOS DeviceSupport", paths: [h("Library/Developer/Xcode/watchOS DeviceSupport")]),
             Target(tool: "tvOS DeviceSupport", paths: [h("Library/Developer/Xcode/tvOS DeviceSupport")]),

@@ -111,7 +111,7 @@ The CLI has its own scan engine and safety checks. Its coverage is separate from
 
 ## Cleanup boundaries
 
-- Cleanup is permanent. The selection review lists the exact paths before confirmation.
+- Cleanup is permanent, except Xcode Archives, which move to the Trash and free space only when the Trash is emptied. The selection review lists the exact paths before confirmation.
 - Critical filesystem roots, credential/configuration roots, and recognized cloud-provider state are protected.
 - Symlink checks and ignore-list checks run again before deletion.
 - A path containing an ignored descendant is also protected from removal.

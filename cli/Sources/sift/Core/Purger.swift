@@ -145,7 +145,7 @@ enum Purger {
         return lstat(url.path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFREG
     }
 
-    static let defaultRoots = ["Projects", "Code", "dev", "GitHub", "Workspace"]
+    static let defaultRoots = ["Projects", "Code", "dev", "Developer", "GitHub", "Workspace"]
         .map { "\(Safety.home)/\($0)" }
 
     static func isArtifact(_ name: String) -> Bool {
