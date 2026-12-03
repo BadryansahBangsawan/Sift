@@ -1177,6 +1177,10 @@
 "Codex Sessions (Optional)" = "Codex 会话（可选）";
 "Gemini CLI Temp Files" = "Gemini CLI 临时文件";
 "Chat history — not selected by default" = "聊天记录 — 默认不选择";
+"Chat transcripts and /chat save checkpoints live here — not selected by default" = "聊天记录和 /chat 保存的检查点位于此处 — 默认不选择";
+"Quit the app to clean this cache." = "退出应用以清理此缓存。";
+"macOS system cache — not selected by default" = "macOS 系统缓存 — 默认不选择";
+"Deleting the store forces every project to re-download packages. Run `pnpm store prune` to remove only unreferenced ones — not selected by default" = "删除存储会迫使每个项目重新下载软件包。运行 `pnpm store prune` 仅移除未被引用的内容 — 默认不选择";
 "Shipped builds and dSYMs — not selected by default" = "已发布构建和 dSYM — 默认不选择";
 "Excluded from cleanup: %@" = "已从清理中排除：%@";
 "The Trash is emptied through Finder." = "废纸篓需通过 Finder 清空。";

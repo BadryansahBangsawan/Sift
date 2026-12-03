@@ -1178,6 +1178,10 @@
 "Codex Sessions (Optional)" = "Codex Sessions (Optional)";
 "Gemini CLI Temp Files" = "Gemini CLI Temp Files";
 "Chat history — not selected by default" = "Chat history — not selected by default";
+"Chat transcripts and /chat save checkpoints live here — not selected by default" = "Chat transcripts and /chat save checkpoints live here — not selected by default";
+"Quit the app to clean this cache." = "Quit the app to clean this cache.";
+"macOS system cache — not selected by default" = "macOS system cache — not selected by default";
+"Deleting the store forces every project to re-download packages. Run `pnpm store prune` to remove only unreferenced ones — not selected by default" = "Deleting the store forces every project to re-download packages. Run `pnpm store prune` to remove only unreferenced ones — not selected by default";
 "Shipped builds and dSYMs — not selected by default" = "Shipped builds and dSYMs — not selected by default";
 "Excluded from cleanup: %@" = "Excluded from cleanup: %@";
 "The Trash is emptied through Finder." = "The Trash is emptied through Finder.";

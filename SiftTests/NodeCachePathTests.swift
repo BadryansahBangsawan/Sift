@@ -7,7 +7,11 @@ final class NodeCachePathTests: XCTestCase {
 
         XCTAssertEqual(
             ScanEngine.approvedNodeCacheRoots(for: .npm, home: home),
-            ["/Users/example/.npm", "/Users/example/Library/Caches/npm"]
+            [
+                "/Users/example/.npm/_cacache",
+                "/Users/example/.npm/_logs",
+                "/Users/example/Library/Caches/npm",
+            ]
         )
         XCTAssertEqual(
             ScanEngine.approvedNodeCacheRoots(for: .yarn, home: home),
@@ -46,6 +50,59 @@ final class NodeCachePathTests: XCTestCase {
         XCTAssertNil(
             ScanEngine.validatedNodeCachePath(
                 "/Users/example/.npm",
+                manager: .pnpm,
+                home: home
+            )
+        )
+        XCTAssertNil(
+            ScanEngine.validatedNodeCachePath(
+                "/Users/example/.npm/_npx",
+                manager: .npm,
+                home: home
+            ),
+            "~/.npm/_npx holds installed npx tools and must stay out of the npm cache roots"
+        )
+    }
+
+    func testOnlyTheExactDefaultParentIsTreatedAsExpected() {
+        let home = "/Users/example"
+
+        XCTAssertTrue(
+            ScanEngine.isParentOfApprovedNodeCacheRoot(
+                "/Users/example/.npm",
+                manager: .npm,
+                home: home
+            ),
+            "npm reports its default ~/.npm root, which is expected, not hostile"
+        )
+
+        let rejected = [
+            "",
+            "/",
+            "/Users",
+            "/Users/example",
+            "~/.npm",
+            "/Users/example/.npm/..",
+            "/Users/example/.npm/foo",
+            "/Users/example/Library",
+            "/Users/example/Library/Caches",
+        ]
+        for candidate in rejected {
+            XCTAssertFalse(
+                ScanEngine.isParentOfApprovedNodeCacheRoot(candidate, manager: .npm, home: home),
+                candidate
+            )
+        }
+        XCTAssertFalse(
+            ScanEngine.isParentOfApprovedNodeCacheRoot(
+                "/Users/example/Library/Caches",
+                manager: .yarn,
+                home: home
+            )
+        )
+        XCTAssertFalse(
+            ScanEngine.isParentOfApprovedNodeCacheRoot(
+                "/Users/example/Library/pnpm",
                 manager: .pnpm,
                 home: home
             )

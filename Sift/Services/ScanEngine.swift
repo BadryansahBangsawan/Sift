@@ -294,11 +294,36 @@ actor ScanEngine {
                 // deleted. Only accept paths that resolve to themselves.
                 let resolvedCachePath = URL(fileURLWithPath: cachePath).resolvingSymlinksInPath().path
                 guard normalizePath(resolvedCachePath) == normalizePath(cachePath) else { continue }
+
+                // Apple's own containers back Spotlight, Photos analysis and
+                // geolocation; third-party caches are live while the app runs.
+                // Both stay visible but start unselected so a default clean
+                // never pulls the rug from under a running system daemon.
+                let isGroupContainer = root.hasSuffix("Group Containers")
+                let owner = Self.containerOwnerIdentifier(
+                    container: container,
+                    at: root,
+                    isGroupContainer: isGroupContainer,
+                    fileManager: fileManager
+                )
+                let isAppleOwned = Self.isAppleOwnedContainerIdentifier(owner)
+                    || Self.isAppleOwnedContainerIdentifier(container)
+                let isRunning = !isAppleOwned && isAppRunning(owner)
+                let note: String?
+                if isRunning {
+                    note = String(localized: "Quit the app to clean this cache.")
+                } else if isAppleOwned {
+                    note = String(localized: "macOS system cache — not selected by default")
+                } else {
+                    note = nil
+                }
                 if let item = makeCleanupItem(
                     name: "\(container) (sandbox cache)",
                     path: cachePath,
                     category: .userCache,
-                    minimumSize: 1024 * 1024
+                    isSelected: !isAppleOwned && !isRunning,
+                    minimumSize: 1024 * 1024,
+                    note: note
                 ) {
                     items.append(item)
                 }
@@ -322,6 +347,39 @@ actor ScanEngine {
         let uniqueItems = deduplicatedItems(items)
         let totalSize = uniqueItems.reduce(0) { $0 + $1.size }
         return CategoryResult(category: .userCache, items: uniqueItems, totalSize: totalSize)
+    }
+
+    /// The bundle identifier that owns a sandbox container: a UUID-named app
+    /// container's `MCMMetadataIdentifier`, a group container's
+    /// `MCMMetadataCreator`, or the container name itself when the metadata
+    /// plist is missing or unreadable.
+    nonisolated static func containerOwnerIdentifier(
+        container: String,
+        at root: String,
+        isGroupContainer: Bool,
+        fileManager: FileManager
+    ) -> String {
+        let metadataURL = URL(fileURLWithPath: root)
+            .appendingPathComponent(container)
+            .appendingPathComponent(".com.apple.containermanagerd.metadata.plist")
+        let metadata = NSDictionary(contentsOf: metadataURL)
+        if isGroupContainer {
+            return metadata?["MCMMetadataCreator"] as? String ?? container
+        }
+        // Only UUID-named app containers need the plist; named containers are
+        // already the bundle identifier.
+        guard container.count == 36, container.contains("-") else { return container }
+        return metadata?["MCMMetadataIdentifier"] as? String ?? container
+    }
+
+    /// Whether a sandbox container identifier belongs to macOS itself:
+    /// `com.apple.*` app containers, `group.com.apple.*` group containers,
+    /// and Apple-team-prefixed group containers such as
+    /// `243LU875E5.groups.com.apple.podcasts`.
+    nonisolated static func isAppleOwnedContainerIdentifier(_ identifier: String) -> Bool {
+        identifier.hasPrefix("com.apple.")
+            || identifier.hasPrefix("group.com.apple.")
+            || identifier.contains(".com.apple.")
     }
 
     /// Roots under `root` that a dedicated AI tools row already claims, in the
@@ -945,7 +1003,14 @@ actor ScanEngine {
                     if !paths.contains(validated) {
                         paths.append(validated)
                     }
-                } else {
+                } else if !Self.isParentOfApprovedNodeCacheRoot(
+                    detected,
+                    manager: manager.manager,
+                    home: home
+                ) {
+                    // npm reports its default `~/.npm` root, which is now a
+                    // parent of the `_cacache`/`_logs` rows rather than a
+                    // cleanable root itself. That is expected, not hostile.
                     Logger.shared.log(
                         "Refusing untrusted \(manager.manager.rawValue) cache path",
                         level: .warning
@@ -965,8 +1030,9 @@ actor ScanEngine {
                     path: path,
                     size: size,
                     category: .nodeCache,
-                    isSelected: true,
-                    lastModified: fileModDate(path: path)
+                    isSelected: Self.isPreselectedNodeCacheRoot(path, manager: manager.manager),
+                    lastModified: fileModDate(path: path),
+                    note: Self.nodeCacheRootNote(path, manager: manager.manager)
                 ))
             }
         }
@@ -982,8 +1048,12 @@ actor ScanEngine {
         let normalizedHome = (home as NSString).standardizingPath
         switch manager {
         case .npm:
+            // Never the whole ~/.npm: `_npx` holds installed npx tools and
+            // `_prebuilds`/`_libvips` are reusable artifacts. Only npm's
+            // tarball cache and its logs are regenerable junk.
             return [
-                "\(normalizedHome)/.npm",
+                "\(normalizedHome)/.npm/_cacache",
+                "\(normalizedHome)/.npm/_logs",
                 "\(normalizedHome)/Library/Caches/npm",
             ]
         case .yarn:
@@ -998,6 +1068,57 @@ actor ScanEngine {
                 "\(normalizedHome)/.pnpm-store",
                 "\(normalizedHome)/.cache/pnpm",
             ]
+        }
+    }
+
+    /// Whether a node cache root is safe to preselect. pnpm's global store
+    /// holds packages that active projects still reference; the official safe
+    /// reclaim path is `pnpm store prune`. Only pnpm's metadata cache
+    /// (`~/.cache/pnpm`) is preselected.
+    nonisolated static func isPreselectedNodeCacheRoot(
+        _ path: String,
+        manager: NodeCacheManager
+    ) -> Bool {
+        guard manager == .pnpm else { return true }
+        return (path as NSString).standardizingPath.hasSuffix("/.cache/pnpm")
+    }
+
+    /// Why a node cache row starts unselected, or nil when it is preselected.
+    nonisolated static func nodeCacheRootNote(
+        _ path: String,
+        manager: NodeCacheManager
+    ) -> String? {
+        guard !isPreselectedNodeCacheRoot(path, manager: manager) else { return nil }
+        return String(localized: "Deleting the store forces every project to re-download packages. Run `pnpm store prune` to remove only unreferenced ones — not selected by default")
+    }
+
+    /// A detected cache path may be the parent of the approved roots: npm
+    /// reports its default `~/.npm`, while only `_cacache` and `_logs` are
+    /// cleanable. That is expected, not an untrusted path.
+    nonisolated static func isParentOfApprovedNodeCacheRoot(
+        _ candidate: String,
+        manager: NodeCacheManager,
+        home: String
+    ) -> Bool {
+        let standardized = (candidate.trimmingCharacters(in: .whitespacesAndNewlines) as NSString)
+            .standardizingPath
+        guard let defaultParent = Self.defaultNodeCacheParent(for: manager, home: home) else {
+            return false
+        }
+        return standardized == (defaultParent as NSString).standardizingPath
+    }
+
+    /// The single parent directory a manager reports as its default cache
+    /// root but that is not cleanable itself.
+    nonisolated static func defaultNodeCacheParent(
+        for manager: NodeCacheManager,
+        home: String
+    ) -> String? {
+        switch manager {
+        case .npm:
+            return "\((home as NSString).standardizingPath)/.npm"
+        case .yarn, .pnpm:
+            return nil
         }
     }
 

@@ -39,7 +39,7 @@ final class ScanModifiedDateTests: XCTestCase {
         XCTAssertNotNil(derivedRow.lastModified, "A row that exists on disk has a modified date")
         let brewRow = try XCTUnwrap(caches.items.first { $0.path == homeDirectory.appendingPathComponent("Library/Caches/Homebrew").path })
         XCTAssertNotNil(brewRow.lastModified)
-        let nodeRow = try XCTUnwrap(node.items.first { $0.path == homeDirectory.appendingPathComponent(".npm").path })
+        let nodeRow = try XCTUnwrap(node.items.first { $0.path == homeDirectory.appendingPathComponent(".npm/_cacache").path })
         XCTAssertNotNil(nodeRow.lastModified)
     }
 

@@ -46,6 +46,28 @@ final class AIToolCleanupTests: XCTestCase {
         XCTAssertNotNil(byPath[session]?.note)
     }
 
+    func testGeminiTempIsOptInAndMovesToTrash() async throws {
+        try createFile(".gemini/tmp/project-hash/chats/session.json")
+        let geminiPath = path(".gemini/tmp")
+        let scan = await makeScanner().scanCategory(.aiApps)
+        let row = try XCTUnwrap(scan.items.first { $0.path == geminiPath })
+
+        XCTAssertFalse(row.isSelected, "Gemini chats and checkpoints live under tmp; never pre-select them")
+        XCTAssertTrue(row.movesToTrash)
+        XCTAssertNotNil(row.note)
+
+        let result = await makeCleaner().cleanItems([row]) { _ in }
+
+        XCTAssertEqual(result.itemsCleaned, 1)
+        XCTAssertTrue(result.errors.isEmpty, "\(result.errors)")
+        XCTAssertFalse(fileManager.fileExists(atPath: geminiPath))
+        XCTAssertFalse(
+            result.trashedPaths.isEmpty,
+            "Gemini CLI keeps transcripts and /chat save checkpoints under ~/.gemini/tmp"
+        )
+        XCTAssertEqual(result.freedSpace, 0, "A Trash move still occupies disk")
+    }
+
     func testNeverTouchPathsAreNeverItemsAndAreRefusedByCleaner() async throws {
         let forbidden = [
             ".claude/settings.json",
