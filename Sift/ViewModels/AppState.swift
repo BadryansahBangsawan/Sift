@@ -384,7 +384,7 @@ final class AppState: ObservableObject {
             guard let self, self.appFileScanGeneration == generation else { return }
             let sorted = urls.sorted { $0.path < $1.path }
             self.discoveredFiles = sorted
-            self.selectedFiles = urls
+            self.selectedFiles = UninstallSelection.defaultSelection(from: urls, app: app)
             self.isScanningAppFiles = false
             self.appFileScanLocationCount = 0
         }

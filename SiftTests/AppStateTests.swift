@@ -38,7 +38,7 @@ final class AppStateTests: XCTestCase {
             appState.discoveredFiles,
             urls.sorted { $0.path < $1.path }
         )
-        XCTAssertEqual(appState.selectedFiles, urls)
+        XCTAssertTrue(appState.selectedFiles.isEmpty, "Nothing in /tmp is provably this app's")
         XCTAssertEqual(appState.currentAppFileSearchLocationCount, urls.count)
     }
 
@@ -53,7 +53,24 @@ final class AppStateTests: XCTestCase {
         completions[1](latest)
         completions[0]([URL(fileURLWithPath: "/fixtures/stale")])
         XCTAssertEqual(Set(state.discoveredFiles), latest)
-        XCTAssertEqual(state.selectedFiles, latest)
+        XCTAssertTrue(state.selectedFiles.isEmpty, "Name-matched fixtures are never preselected")
+    }
+
+    func testScanForAppFilesSelectsOnlyHighConfidenceLeftovers() throws {
+        var completion: ((Set<URL>) -> Void)?
+        let state = AppState(
+            performStartupTasks: false,
+            appFileScanner: { _, _, pending in completion = pending }
+        )
+        let app = makeApp()
+        state.scanForAppFiles(app)
+
+        let preference = URL(fileURLWithPath: "/Users/fixture/Library/Preferences/com.puremac.app.plist")
+        let support = URL(fileURLWithPath: "/Users/fixture/Library/Application Support/PureMac")
+        try XCTUnwrap(completion)([app.path, preference, support])
+
+        XCTAssertEqual(Set(state.discoveredFiles), [app.path, preference, support])
+        XCTAssertEqual(state.selectedFiles, [app.path, preference])
     }
 
     func testFullDiskAccessRetryKeepsUninstallInTrashFlow() async {

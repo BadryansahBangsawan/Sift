@@ -1,0 +1,87 @@
+import XCTest
+@testable import Sift
+
+/// The uninstaller's administrator escalation accepts only the direct
+/// children of the roots it owns, never the roots themselves, and never a
+/// shared vendor folder.
+final class UninstallEscalationPolicyTests: XCTestCase {
+
+    func testAllowsOwnedDirectChildren() {
+        let allowed = [
+            "/Applications/Fixture.app",
+            "/Library/PrivilegedHelperTools/com.example.fixture.helper",
+            "/Library/Extensions/FixtureDriver.kext",
+            "/Library/Internet Plug-Ins/FixturePlugin.plugin",
+            "/Library/Application Support/FixtureApp",
+            "/Library/LaunchDaemons/com.example.fixture.plist",
+            "/Library/LaunchAgents/com.example.fixture.plist",
+            "/private/var/db/receipts/com.example.fixture.bom",
+            "/private/var/db/receipts/com.example.fixture.plist",
+        ]
+        for path in allowed {
+            XCTAssertTrue(UninstallEscalationPolicy.allows(path), path)
+        }
+    }
+
+    func testRefusesRootsAndDeeperPaths() {
+        let refused = [
+            "/Library/PrivilegedHelperTools",
+            "/Library/PrivilegedHelperTools/nested/deeper",
+            "/Library/Extensions",
+            "/Library/Extensions/FixtureDriver.app",
+            "/Library/Extensions/nested/FixtureDriver.kext",
+            "/Library/Internet Plug-Ins",
+            "/Library/Internet Plug-Ins/nested/Plugin.plugin",
+            "/Library/Application Support",
+            "/Library/Application Support/FixtureApp/nested",
+            "/Library/LaunchDaemons/nested/com.example.fixture.plist",
+            "/private/var/db/receipts/nested/com.example.fixture.bom",
+            "/Library/LaunchDaemons/com.example.fixture.txt",
+        ]
+        for path in refused {
+            XCTAssertFalse(UninstallEscalationPolicy.allows(path), path)
+        }
+    }
+
+    func testRefusesSharedVendorAndAppleFolders() {
+        let refused = [
+            "/Library/Application Support/Google",
+            "/Library/Application Support/Microsoft",
+            "/Library/Application Support/Adobe",
+            "/Library/Application Support/JetBrains",
+            "/Library/Application Support/Mozilla",
+            "/Library/Application Support/Apple",
+            "/Library/Application Support/com.apple.Something",
+        ]
+        for path in refused {
+            XCTAssertFalse(UninstallEscalationPolicy.allows(path), path)
+        }
+    }
+
+    func testRefusesTraversalAttempts() {
+        let refused = [
+            "/Library/PrivilegedHelperTools/../Applications/Fixture.app",
+            "/tmp/evil/../Applications/Fixture.app",
+            "/Library/Application Support/../PrivilegedHelperTools/com.example.fixture.helper",
+        ]
+        for path in refused {
+            XCTAssertFalse(UninstallEscalationPolicy.allows(path), path)
+        }
+    }
+
+    func testRefusesPathThroughSymlinkedParent() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("SiftEscalation-\(UUID().uuidString)")
+        let linked = root.appendingPathComponent("linked")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createSymbolicLink(
+            at: linked,
+            withDestinationURL: URL(fileURLWithPath: "/Library/PrivilegedHelperTools")
+        )
+
+        XCTAssertFalse(
+            UninstallEscalationPolicy.allows(linked.appendingPathComponent("com.example.fixture.helper").path)
+        )
+    }
+}

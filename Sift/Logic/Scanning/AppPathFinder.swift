@@ -184,26 +184,40 @@ class AppPathFinder {
     // short-name-bombing home dotfiles like ~/.ssh into the uninstall list.
     private static let minMatchTokenLength = 5
 
-    /// Anchored check for whether `self.normalizedBundleID` belongs to the
-    /// family identified by `conditionBundleID`. Accepts exact equality,
-    /// ".child" extension, or "parent." suffix - rejects a bundle ID that
-    /// merely contains the condition string as a substring. This prevents
-    /// `com.evil.jetbrainsapp` from hijacking the `jetbrains` rule.
+    /// Anchored check for whether the app's bundle identifier belongs to the
+    /// family identified by `conditionBundleID`. Both sides are normalized
+    /// (dots removed), so the raw identifier's dot components are compared as
+    /// contiguous runs: `jetbrains` matches `com.jetbrains.intellij` but not
+    /// `com.evil.jetbrainsapp`.
     private func bundleIDMatchesCondition(_ conditionBundleID: String) -> Bool {
         guard !conditionBundleID.isEmpty else { return false }
         if normalizedBundleID == conditionBundleID { return true }
-        if normalizedBundleID.hasPrefix(conditionBundleID + ".") { return true }
-        if normalizedBundleID.hasSuffix("." + conditionBundleID) { return true }
+
+        let components = appInfo.bundleIdentifier
+            .split(separator: ".")
+            .map { String($0).normalizedForMatching() }
+        guard components.count > 1 else { return false }
+
+        for start in components.indices {
+            var joined = ""
+            for index in start..<components.count {
+                joined += components[index]
+                if joined == conditionBundleID { return true }
+                if joined.count > conditionBundleID.count { break }
+            }
+        }
         return false
     }
 
     /// Multi-level heuristic matcher. Returns true if the normalized filename
     /// belongs to the target app at the current sensitivity level.
     private func matchesApp(normalizedName: String, itemURL: URL) -> Bool {
-        // Per-app condition overrides take priority. Anchor the bundle ID
-        // check (see bundleIDMatchesCondition above).
-        for condition in appConditions {
-            guard bundleIDMatchesCondition(condition.bundleID) else { continue }
+        // Per-app condition overrides take priority. An exact bundle-id rule
+        // wins over family rules: Chrome for Testing must not inherit Chrome's
+        // exclusions just because its identifier ends with Chrome's.
+        let matching = appConditions.filter { bundleIDMatchesCondition($0.bundleID) }
+        let exact = matching.filter { $0.bundleID == normalizedBundleID }
+        for condition in exact.isEmpty ? matching : exact {
             if condition.excludeTerms.contains(where: { normalizedName.contains($0) }) {
                 return false
             }
@@ -332,6 +346,22 @@ class AppPathFinder {
     private func applyConditions() {
         for condition in appConditions {
             guard bundleIDMatchesCondition(condition.bundleID) else { continue }
+            if let subtrees = condition.sharedContainerSubtrees {
+                for subtree in subtrees {
+                    let root = homeDirectory.appendingPathComponent(subtree)
+                    let children = (try? FileManager.default.contentsOfDirectory(
+                        at: root,
+                        includingPropertiesForKeys: nil,
+                        options: []
+                    )) ?? []
+                    for child in children {
+                        let name = child.lastPathComponent.normalizedForMatching()
+                        if matchesApp(normalizedName: name, itemURL: child) {
+                            collectionSet.insert(child)
+                        }
+                    }
+                }
+            }
             if let paths = condition.forceIncludePaths {
                 for path in paths {
                     if FileManager.default.fileExists(atPath: path.path) {

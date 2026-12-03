@@ -34,52 +34,53 @@ class Locations: ObservableObject {
     var appSearch: SearchCategory
     var reverseSearch: SearchCategory
 
-    init() {
+    init(homeDirectory: String = home) {
         let (cacheDir, tempDir) = Locations.darwinCT()
         self.cacheDir = cacheDir
         self.tempDir = tempDir
 
         self.appSearch = SearchCategory(name: "Apps", paths: [
-            // User home - bare "\(home)" is intentionally NOT scanned.
+            // User home - bare "\(homeDirectory)" is intentionally NOT scanned.
             // Scanning bare $HOME matches top-level dotfiles like .claude,
             // .ssh, .aws, .kube by normalized app-name ("claude" matching
             // ".claude") and invites data loss when uninstalling unrelated
-            // webapps. Scoped subdirs below are still scanned.
-            "\(home)/.config",
-            "\(home)/Documents",
-            "\(home)/Desktop",
-            "\(home)/Applications",
+            // webapps. ~/Documents, ~/Desktop and ~/.config are excluded too:
+            // they hold user content (a folder named "Zoom" is meeting
+            // recordings), and ~/.config is on the protected home-dotpath
+            // list, so offering it here would only promise a removal that is
+            // always refused.
+            "\(homeDirectory)/Applications",
             // User Library
-            "\(home)/Library",
-            "\(home)/Library/Application Scripts",
-            "\(home)/Library/Application Support",
-            "\(home)/Library/Application Support/CrashReporter",
-            "\(home)/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments",
-            "\(home)/Library/Containers",
-            "\(home)/Library/Caches",
-            "\(home)/Library/Caches/com.apple.helpd/Generated",
-            "\(home)/Library/Caches/com.crashlytics",
-            "\(home)/Library/Caches/com.google.SoftwareUpdate",
-            "\(home)/Library/Caches/com.google.Keystone",
-            "\(home)/Library/Caches/org.sparkle-project.Sparkle",
-            "\(home)/Library/Caches/com.segment.analytics",
-            "\(home)/Library/Caches/SentryCrash",
-            "\(home)/Library/Caches/Rollbar",
-            "\(home)/Library/Caches/Amplitude",
-            "\(home)/Library/Caches/Realm",
-            "\(home)/Library/Caches/Parse",
-            "\(home)/Library/Group Containers",
-            "\(home)/Library/HTTPStorages",
-            "\(home)/Library/Internet Plug-Ins",
-            "\(home)/Library/LaunchAgents",
-            "\(home)/Library/Logs",
-            "\(home)/Library/Logs/DiagnosticReports",
-            "\(home)/Library/Preferences",
-            "\(home)/Library/PreferencePanes",
-            "\(home)/Library/Preferences/ByHost",
-            "\(home)/Library/Saved Application State",
-            "\(home)/Library/Services",
-            "\(home)/Library/WebKit",
+            "\(homeDirectory)/Library",
+            "\(homeDirectory)/Library/Application Scripts",
+            "\(homeDirectory)/Library/Application Support",
+            "\(homeDirectory)/Library/Application Support/CrashReporter",
+            "\(homeDirectory)/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments",
+            "\(homeDirectory)/Library/Containers",
+            "\(homeDirectory)/Library/Caches",
+            "\(homeDirectory)/Library/Caches/com.apple.helpd/Generated",
+            "\(homeDirectory)/Library/Caches/com.crashlytics",
+            "\(homeDirectory)/Library/Caches/com.google.SoftwareUpdate",
+            "\(homeDirectory)/Library/Caches/com.google.Keystone",
+            "\(homeDirectory)/Library/Caches/org.sparkle-project.Sparkle",
+            "\(homeDirectory)/Library/Caches/com.segment.analytics",
+            "\(homeDirectory)/Library/Caches/SentryCrash",
+            "\(homeDirectory)/Library/Caches/Rollbar",
+            "\(homeDirectory)/Library/Caches/Amplitude",
+            "\(homeDirectory)/Library/Caches/Realm",
+            "\(homeDirectory)/Library/Caches/Parse",
+            "\(homeDirectory)/Library/Group Containers",
+            "\(homeDirectory)/Library/HTTPStorages",
+            "\(homeDirectory)/Library/Internet Plug-Ins",
+            "\(homeDirectory)/Library/LaunchAgents",
+            "\(homeDirectory)/Library/Logs",
+            "\(homeDirectory)/Library/Logs/DiagnosticReports",
+            "\(homeDirectory)/Library/Preferences",
+            "\(homeDirectory)/Library/PreferencePanes",
+            "\(homeDirectory)/Library/Preferences/ByHost",
+            "\(homeDirectory)/Library/Saved Application State",
+            "\(homeDirectory)/Library/Services",
+            "\(homeDirectory)/Library/WebKit",
             // System-wide
             "/Applications",
             "/Users/Shared",
@@ -111,25 +112,25 @@ class Locations: ObservableObject {
         // Dynamically append Application Support subfolders for deeper search
         let subfolders = Locations.listAppSupportDirectories()
         for folder in subfolders {
-            self.appSearch.paths.append("\(home)/Library/Application Support/\(folder)")
+            self.appSearch.paths.append("\(homeDirectory)/Library/Application Support/\(folder)")
         }
 
         self.reverseSearch = SearchCategory(name: "Reverse", paths: [
-            "\(home)/Library/Application Scripts",
-            "\(home)/Library/Application Support",
-            "\(home)/Library/Application Support/Caches",
-            "\(home)/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments",
-            "\(home)/Library/Containers",
-            "\(home)/Library/Caches",
-            "\(home)/Library/HTTPStorages",
-            "\(home)/Library/Internet Plug-Ins",
-            "\(home)/Library/LaunchAgents",
-            "\(home)/Library/Logs",
-            "\(home)/Library/Preferences",
-            "\(home)/Library/PreferencePanes",
-            "\(home)/Library/Preferences/ByHost",
-            "\(home)/Library/Saved Application State",
-            "\(home)/Library/WebKit",
+            "\(homeDirectory)/Library/Application Scripts",
+            "\(homeDirectory)/Library/Application Support",
+            "\(homeDirectory)/Library/Application Support/Caches",
+            "\(homeDirectory)/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments",
+            "\(homeDirectory)/Library/Containers",
+            "\(homeDirectory)/Library/Caches",
+            "\(homeDirectory)/Library/HTTPStorages",
+            "\(homeDirectory)/Library/Internet Plug-Ins",
+            "\(homeDirectory)/Library/LaunchAgents",
+            "\(homeDirectory)/Library/Logs",
+            "\(homeDirectory)/Library/Preferences",
+            "\(homeDirectory)/Library/PreferencePanes",
+            "\(homeDirectory)/Library/Preferences/ByHost",
+            "\(homeDirectory)/Library/Saved Application State",
+            "\(homeDirectory)/Library/WebKit",
             "/Users/Shared/Library/Application Support",
             "/Library/Application Support",
             "/Library/Application Support/CrashReporter",
@@ -152,8 +153,8 @@ class Locations: ObservableObject {
         return (cacheDir, tempDir)
     }
 
-    static func listAppSupportDirectories() -> [String] {
-        let appSupportPath = "\(home)/Library/Application Support"
+    static func listAppSupportDirectories(homeDirectory: String = home) -> [String] {
+        let appSupportPath = "\(homeDirectory)/Library/Application Support"
         guard let contents = try? FileManager.default.contentsOfDirectory(atPath: appSupportPath) else {
             return []
         }
