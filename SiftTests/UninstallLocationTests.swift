@@ -26,15 +26,15 @@ final class UninstallLocationTests: XCTestCase {
             "Documents/Zoom",
             "Desktop/Zoom",
             ".config/zoom-helper",
-            "Library/Application Support/Zoom",
-            "Applications/Zoom.app",
+            "Library/Application Support/zoom.us",
+            "Applications/zoom.us.app",
         ])
-        let app = fixture.app(named: "Zoom", bundleID: "us.zoom.xos")
+        let app = fixture.app(named: "zoom.us", bundleID: "us.zoom.xos")
         let found = fixture.scan(app: app)
 
         XCTAssertFalse(found.contains { $0.path == fixture.home.appendingPathComponent("Documents/Zoom").path })
         XCTAssertFalse(found.contains { $0.path == fixture.home.appendingPathComponent("Desktop/Zoom").path })
         XCTAssertFalse(found.contains { $0.path == fixture.home.appendingPathComponent(".config/zoom-helper").path })
-        XCTAssertTrue(found.contains { $0.path == fixture.home.appendingPathComponent("Library/Application Support/Zoom").path })
+        XCTAssertTrue(found.contains { $0.path == fixture.home.appendingPathComponent("Library/Application Support/zoom.us").path })
     }
 }

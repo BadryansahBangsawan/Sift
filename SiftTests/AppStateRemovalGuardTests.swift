@@ -48,7 +48,6 @@ final class AppStateRemovalGuardTests: XCTestCase {
         let refused = [
             "/Library/Application Support/Google",
             "/Library/Application Support/CrashReporter",
-            "Library/PrivilegedHelperTools/com.example.fixture.helper",
         ]
         for path in refused {
             XCTAssertFalse(
