@@ -47,8 +47,12 @@ enum Render {
     static func deletionReview(_ categories: [CategoryScan]) {
         let selected = categories.flatMap { $0.selectedItems }
         let total = selected.reduce(Int64(0)) { $0.saturatedSum($1.sizeBytes) }
+        let trashed = selected.filter(\.movesToTrash).count
         print("")
-        print(Term.yellow(Term.bold("Permanent deletion review")))
+        print(Term.yellow(Term.bold(deletionReviewHeading(trashed: trashed))))
+        if let notice = deletionReviewNotice(trashed: trashed, total: selected.count) {
+            print(Term.dim(notice))
+        }
         print(Term.dim(String(repeating: "─", count: min(72, outputWidth))))
 
         for category in categories {
@@ -77,17 +81,27 @@ enum Render {
         print("")
         if dryRun {
             print(Term.bold("Dry run complete"))
-            print(
-                Term.cyan(ByteCount.human(outcome.freedBytes))
-                    + Term.dim(" reclaimable across \(outcome.removed) item\(outcome.removed == 1 ? "" : "s")")
-            )
+            if outcome.removed > 0 {
+                print(
+                    Term.cyan(ByteCount.human(outcome.freedBytes))
+                        + Term.dim(" reclaimable across \(outcome.removed) item\(outcome.removed == 1 ? "" : "s")")
+                )
+            }
+            if outcome.trashed > 0 {
+                print(
+                    Term.dim("\(outcome.trashed) item\(outcome.trashed == 1 ? "" : "s") would move to the Trash — ")
+                        + Term.dim(ByteCount.human(outcome.trashedBytes) + " frees when it is emptied")
+                )
+            }
             print(Term.dim("Nothing was deleted."))
         } else {
             print(Term.green(Term.bold("Cleanup complete")))
-            print(
-                Term.bold(ByteCount.human(outcome.freedBytes))
-                    + Term.dim(" removed across \(outcome.removed) item\(outcome.removed == 1 ? "" : "s")")
-            )
+            if outcome.removed > 0 {
+                print(
+                    Term.bold(ByteCount.human(outcome.freedBytes))
+                        + Term.dim(" removed across \(outcome.removed) item\(outcome.removed == 1 ? "" : "s")")
+                )
+            }
             if outcome.trashed > 0 {
                 print(
                     Term.dim("\(outcome.trashed) moved to Trash — ")
@@ -107,6 +121,23 @@ enum Render {
             }
         }
         print("")
+    }
+
+    static func deletionReviewHeading(trashed: Int) -> String {
+        trashed > 0 ? "Deletion review" : "Permanent deletion review"
+    }
+
+    static func deletionReviewNotice(trashed: Int, total: Int) -> String? {
+        guard trashed > 0 else { return nil }
+        let items = "\(trashed) item\(trashed == 1 ? "" : "s") will move to the Trash"
+        return trashed == total ? items : items + ", the rest are deleted permanently"
+    }
+
+    static func confirmationPrompt(count: Int, total: String, trashed: Int) -> String {
+        let base = "Remove \(count) item\(count == 1 ? "" : "s") (\(total))?"
+        guard trashed > 0 else { return base }
+        let items = "\(trashed) will move to the Trash"
+        return base + " " + (trashed == count ? items : items + ", the rest are deleted permanently") + "."
     }
 
     static func sizeCol(_ bytes: Int64) -> String {

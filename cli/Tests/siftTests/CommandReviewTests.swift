@@ -97,6 +97,44 @@ final class CommandReviewTests: XCTestCase {
         XCTAssertThrowsError(try PlainSelectionReview.parseSelection("3-1", itemCount: 3))
     }
 
+    func testDeletionReviewSaysWhenSomeItemsMoveToTheTrash() {
+        XCTAssertEqual(Render.deletionReviewHeading(trashed: 0), "Permanent deletion review")
+        XCTAssertEqual(Render.deletionReviewHeading(trashed: 1), "Deletion review")
+        XCTAssertNil(Render.deletionReviewNotice(trashed: 0, total: 3))
+        XCTAssertEqual(
+            Render.deletionReviewNotice(trashed: 1, total: 3),
+            "1 item will move to the Trash, the rest are deleted permanently"
+        )
+        XCTAssertEqual(
+            Render.deletionReviewNotice(trashed: 2, total: 3),
+            "2 items will move to the Trash, the rest are deleted permanently"
+        )
+        XCTAssertEqual(
+            Render.deletionReviewNotice(trashed: 2, total: 2),
+            "2 items will move to the Trash"
+        )
+    }
+
+    func testConfirmationPromptMentionsTrashForMixedSelection() {
+        XCTAssertEqual(
+            Render.confirmationPrompt(count: 3, total: "1.5 GB", trashed: 0),
+            "Remove 3 items (1.5 GB)?"
+        )
+        XCTAssertEqual(
+            Render.confirmationPrompt(count: 3, total: "1.5 GB", trashed: 1),
+            "Remove 3 items (1.5 GB)? 1 will move to the Trash, the rest are deleted permanently."
+        )
+        XCTAssertEqual(
+            Render.confirmationPrompt(count: 2, total: "1.5 GB", trashed: 2),
+            "Remove 2 items (1.5 GB)? 2 will move to the Trash."
+        )
+    }
+
+    func testPurgeHelpListsDeveloperAsADefaultRoot() throws {
+        let discussion = try XCTUnwrap(Purge.configuration.discussion)
+        XCTAssertTrue(discussion.contains("~/Developer"), discussion)
+    }
+
     func testPlainReviewCanSelectRecentPurgeItemAndFreezesOnlyChosenPaths() {
         let old = ScanItem(path: "/tmp/project/old/node_modules", sizeBytes: 100, modified: nil, selected: true)
         let recent = ScanItem(path: "/tmp/project/recent/node_modules", sizeBytes: 200, modified: nil, selected: false)

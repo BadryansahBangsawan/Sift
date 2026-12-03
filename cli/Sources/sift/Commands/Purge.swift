@@ -5,7 +5,7 @@ struct Purge: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Find removable build artifacts inside project folders (node_modules, target, .venv, …).",
         discussion: """
-        With no path, scans ~/Projects, ~/Code, ~/dev, ~/GitHub, ~/Workspace.
+        With no path, scans ~/Projects, ~/Code, ~/dev, ~/Developer, ~/GitHub, ~/Workspace.
         Interactive review starts empty so recent and older artifacts are both selectable.
           sift-cli purge                 Scan the default project folders
           sift-cli purge ~/Work/app      Scan a specific folder

@@ -109,7 +109,11 @@ struct Clean: ParsableCommand {
         if mode != .forced {
             Render.deletionReview(reviewed)
             let total = ByteCount.human(selected.reduce(Int64(0)) { $0.saturatedSum($1.sizeBytes) })
-            guard Term.confirm("Remove \(selected.count) items (\(total))?", default: false) else {
+            let trashed = selected.filter(\.movesToTrash).count
+            guard Term.confirm(
+                Render.confirmationPrompt(count: selected.count, total: total, trashed: trashed),
+                default: false
+            ) else {
                 print(Term.dim("Cancelled. Nothing removed."))
                 return
             }

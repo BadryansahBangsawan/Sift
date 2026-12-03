@@ -41,8 +41,13 @@ enum Cleaner {
                 continue
             }
             if dryRun {
-                out.removed += 1
-                out.freedBytes = adding(measurement.bytes, to: out.freedBytes)
+                if item.movesToTrash {
+                    out.trashed += 1
+                    out.trashedBytes = adding(measurement.bytes, to: out.trashedBytes)
+                } else {
+                    out.removed += 1
+                    out.freedBytes = adding(measurement.bytes, to: out.freedBytes)
+                }
                 continue
             }
             if Safety.hasSymlinkComponent(item.path) {
@@ -64,7 +69,6 @@ enum Cleaner {
                         out.failed.append((item.path, "item survived removal"))
                         continue
                     }
-                    out.removed += 1
                     out.trashed += 1
                     out.trashedBytes = adding(measurement.bytes, to: out.trashedBytes)
                     if let trashedURL = trashedURL as URL? {

@@ -33,16 +33,22 @@ final class CleanerTrashTests: XCTestCase {
             movesToTrash: true
         )
         let ignore = try IgnoreStore(fileURL: root.appendingPathComponent("config/ignore"))
+        var trashedPathToClean: String?
+        addTeardownBlock {
+            if let trashedPathToClean { try? self.fileManager.removeItem(atPath: trashedPathToClean) }
+        }
 
         let outcome = Cleaner.remove([item], ignore: ignore, dryRun: false)
 
         XCTAssertEqual(outcome.failed.map { $0.path }, [])
-        XCTAssertEqual(outcome.removed, 1)
+        XCTAssertEqual(outcome.removed, 0, "a trashed item is not counted as unlinked")
+        XCTAssertEqual(outcome.freedBytes, 0, "trashed bytes are not freed until the Trash is emptied")
         XCTAssertEqual(outcome.trashed, 1)
         XCTAssertGreaterThan(outcome.trashedBytes, 0, "trashed bytes free up only when the Trash is emptied")
         XCTAssertFalse(fileManager.fileExists(atPath: archive.path))
         XCTAssertEqual(outcome.trashedPaths.count, 1, "the archive must be recoverable from the Trash")
         let trashedPath = try XCTUnwrap(outcome.trashedPaths.first)
+        trashedPathToClean = trashedPath
         XCTAssertTrue(fileManager.fileExists(atPath: trashedPath))
         let trash = try fileManager.url(
             for: .trashDirectory,
@@ -52,6 +58,28 @@ final class CleanerTrashTests: XCTestCase {
         )
         XCTAssertTrue(trashedPath.hasPrefix(trash.path + "/"))
         try? fileManager.removeItem(atPath: trashedPath)
+    }
+
+    func testDryRunCountsArchiveAsTrashedRatherThanFreed() throws {
+        let archive = root.appendingPathComponent("DryRun-\(UUID().uuidString).xcarchive", isDirectory: true)
+        try fileManager.createDirectory(at: archive, withIntermediateDirectories: true)
+        try createFile(archive.appendingPathComponent("Info.plist"))
+        let item = ScanItem(
+            path: archive.path,
+            sizeBytes: 4096,
+            modified: Date(),
+            movesToTrash: true
+        )
+        let ignore = try IgnoreStore(fileURL: root.appendingPathComponent("config/ignore"))
+
+        let outcome = Cleaner.remove([item], ignore: ignore, dryRun: true)
+
+        XCTAssertEqual(outcome.failed.map { $0.path }, [])
+        XCTAssertEqual(outcome.removed, 0, "a dry run must not report a future Trash move as removal")
+        XCTAssertEqual(outcome.freedBytes, 0, "nothing frees until the Trash is emptied")
+        XCTAssertEqual(outcome.trashed, 1)
+        XCTAssertGreaterThan(outcome.trashedBytes, 0)
+        XCTAssertTrue(fileManager.fileExists(atPath: archive.path), "a dry run never deletes")
     }
 
     func testXcodeArchivesTargetIsOptInAndUsesTrash() throws {
