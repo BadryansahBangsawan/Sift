@@ -7,7 +7,11 @@ final class NodeCachePathTests: XCTestCase {
 
         XCTAssertEqual(
             ScanEngine.approvedNodeCacheRoots(for: .npm, home: home),
-            ["/Users/example/.npm", "/Users/example/Library/Caches/npm"]
+            [
+                "/Users/example/.npm/_cacache",
+                "/Users/example/.npm/_logs",
+                "/Users/example/Library/Caches/npm",
+            ]
         )
         XCTAssertEqual(
             ScanEngine.approvedNodeCacheRoots(for: .yarn, home: home),
@@ -49,6 +53,14 @@ final class NodeCachePathTests: XCTestCase {
                 manager: .pnpm,
                 home: home
             )
+        )
+        XCTAssertNil(
+            ScanEngine.validatedNodeCachePath(
+                "/Users/example/.npm/_npx",
+                manager: .npm,
+                home: home
+            ),
+            "~/.npm/_npx holds installed npx tools and must stay out of the npm cache roots"
         )
     }
 

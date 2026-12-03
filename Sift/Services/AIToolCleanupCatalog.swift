@@ -173,7 +173,16 @@ enum AIToolCleanupCatalog {
             isOptIn: true,
             note: String(localized: "Session history — not selected by default")
         )
-        add(".gemini/tmp", String(localized: "Gemini CLI Temp Files"), tool: .gemini)
+        // Despite "tmp" in the name, Gemini CLI keeps active chat
+        // transcripts, `/chat save` checkpoints and logs.json under
+        // `~/.gemini/tmp/<hash>/`, so the row is history, not cache.
+        add(
+            ".gemini/tmp",
+            String(localized: "Gemini CLI Temp Files (Optional)"),
+            tool: .gemini,
+            isOptIn: true,
+            note: String(localized: "Chat transcripts and /chat save checkpoints live here — not selected by default")
+        )
 
         // Ollama and LM Studio keep the targets and names they had before this
         // category grew, so existing cleanup history and exclusions still map.
