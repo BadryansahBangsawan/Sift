@@ -23,7 +23,7 @@ final class UninstallSelectionTests: XCTestCase {
     func testBundleIdentifiedFilesAreSelected() {
         let urls = [
             "/Users/fixture/Library/Preferences/com.example.fixture.plist",
-            "/Users/fixture/Library/Preferences/ByHost/com.example.fixture.A1B2.plist",
+            "/Users/fixture/Library/Preferences/ByHost/com.example.fixture.0E1D2C3B-1111-2222-3333-444455556666.plist",
             "/Users/fixture/Library/Saved Application State/com.example.fixture.savedState",
             "/Users/fixture/Library/HTTPStorages/com.example.fixture.binarycookies",
             "/Users/fixture/Library/LaunchAgents/com.example.fixture.helper.plist",
@@ -41,6 +41,38 @@ final class UninstallSelectionTests: XCTestCase {
             "/Users/fixture/Library/Preferences/OtherApp.plist"
         ]
         XCTAssertEqual(selected(urls), [])
+    }
+
+    func testUnknownSiblingBundleSuffixStaysUnselected() {
+        let firefox = InstalledApp(
+            id: UUID(),
+            appName: "Firefox",
+            bundleIdentifier: "org.mozilla.firefox",
+            path: URL(fileURLWithPath: "/Applications/Firefox.app"),
+            icon: NSImage(size: NSSize(width: 32, height: 32)),
+            size: 1
+        )
+        let urls = Set([
+            "/Users/fixture/Library/Preferences/org.mozilla.firefox.nightly.plist",
+            "/Users/fixture/Library/Preferences/org.mozilla.firefox.helper.plist",
+            "/Users/fixture/Library/Preferences/org.mozilla.firefox.ShipIt.plist",
+        ].map(URL.init(fileURLWithPath:)))
+        let selection = UninstallSelection.defaultSelection(
+            from: urls,
+            app: firefox,
+            metadata: { _ in nil }
+        )
+
+        XCTAssertFalse(
+            selection.contains(URL(fileURLWithPath: "/Users/fixture/Library/Preferences/org.mozilla.firefox.nightly.plist")),
+            "Another Mozilla product shares the bundle-id prefix"
+        )
+        XCTAssertTrue(
+            selection.contains(URL(fileURLWithPath: "/Users/fixture/Library/Preferences/org.mozilla.firefox.helper.plist"))
+        )
+        XCTAssertTrue(
+            selection.contains(URL(fileURLWithPath: "/Users/fixture/Library/Preferences/org.mozilla.firefox.ShipIt.plist"))
+        )
     }
 
     func testContainerWithMatchingMetadataIsSelected() {

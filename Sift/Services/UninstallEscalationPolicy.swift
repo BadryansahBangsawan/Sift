@@ -15,11 +15,18 @@ enum UninstallEscalationPolicy {
         "google", "microsoft", "adobe", "jetbrains", "mozilla", "apple"
     ]
 
+    /// `/Library/Application Support` entries that are system-wide or shared,
+    /// so they are never one app's leftovers. `CrashReporter` is scanned by
+    /// `Locations` and holds every app's crash reports.
+    static let protectedApplicationSupportNames: Set<String> =
+        sharedVendorFolders.union(["crashreporter"])
+
     static func allows(
         _ path: String,
-        home: String = FileManager.default.homeDirectoryForCurrentUser.path
+        home: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        isDirectory: (String) -> Bool = UninstallEscalationPolicy.isDirectory
     ) -> Bool {
-        guard !path.isEmpty else { return false }
+        guard !path.isEmpty, path.hasPrefix("/"), !path.contains("\0") else { return false }
 
         // Refuse traversal outright; collapsing it first would hide the
         // attempt inside an unrelated path.
@@ -29,8 +36,9 @@ enum UninstallEscalationPolicy {
         let normalized = normalize(path)
         guard !hasUnexpectedSymlink(in: normalized) else { return false }
 
+        let normalizedHome = normalize(home)
         if isAppBundle(normalized, rootedAt: "/Applications")
-            || isAppBundle(normalized, rootedAt: "\(home)/Applications") {
+            || isAppBundle(normalized, rootedAt: appRoot(normalizedHome)) {
             return true
         }
         if isDirectChild(normalized, of: "/private/var/db/receipts", extensions: ["bom", "plist"])
@@ -41,8 +49,10 @@ enum UninstallEscalationPolicy {
             || isDirectChild(normalized, of: "/Library/LaunchAgents", extensions: ["plist"]) {
             return true
         }
-        if isDirectChild(normalized, of: "/Library/PrivilegedHelperTools", extensions: nil) {
-            return true
+        if directChildName(of: normalized, under: "/Library/PrivilegedHelperTools") != nil {
+            // A privileged helper is always a file; a directory of that name
+            // could carry another app's payload.
+            return !isDirectory(normalized)
         }
         if isDirectChild(normalized, of: "/Library/Extensions", extensions: ["kext"]) {
             return true
@@ -53,10 +63,20 @@ enum UninstallEscalationPolicy {
         if let name = directChildName(of: normalized, under: "/Library/Application Support") {
             let lowered = name.lowercased()
             if lowered == "apple" || lowered.hasPrefix("com.apple.") { return false }
-            if sharedVendorFolders.contains(lowered) { return false }
+            if protectedApplicationSupportNames.contains(lowered) { return false }
             return true
         }
         return false
+    }
+
+    private static func appRoot(_ home: String) -> String {
+        home == "/" ? "/Applications" : home + "/Applications"
+    }
+
+    private static func isDirectory(_ path: String) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
+            && isDirectory.boolValue
     }
 
     // MARK: - Path shape

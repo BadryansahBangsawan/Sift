@@ -110,7 +110,7 @@ class Locations: ObservableObject {
         ])
 
         // Dynamically append Application Support subfolders for deeper search
-        let subfolders = Locations.listAppSupportDirectories()
+        let subfolders = Locations.listAppSupportDirectories(homeDirectory: homeDirectory)
         for folder in subfolders {
             self.appSearch.paths.append("\(homeDirectory)/Library/Application Support/\(folder)")
         }

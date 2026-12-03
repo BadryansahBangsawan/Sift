@@ -130,9 +130,11 @@ let appConditions: [AppCondition] = [
     // ---------------------------------------------------------------
 
     // Zoom: uses "us.zoom.xos" bundle but files are often named just "zoom".
+    // A bare "zoom" include term would also match unrelated *zoom* files, so
+    // only Zoom's own on-disk names match.
     AppCondition(
         bundleID: "us.zoom.xos",
-        includeTerms: ["zoom"],
+        includeTerms: ["zoomus", "zoomupdater", "zoomchat", "zoomclips", "uszoom"],
         excludeTerms: []
     ),
 
@@ -168,10 +170,12 @@ let appConditions: [AppCondition] = [
 
     // Chrome for Testing is a separate install with its own bundle id. Exact
     // conditions win over family rules, so its folders survive the stable
-    // Channel's "for testing" exclusion above.
+    // Channel's "for testing" exclusion above. Only the testing-specific name
+    // is included: a bare "chrome" term would pull stable Chrome's profile
+    // into this app's uninstall.
     AppCondition(
         bundleID: "com.google.chrome.for.testing",
-        includeTerms: ["chromefortesting", "chrome"],
+        includeTerms: ["chromefortesting"],
         excludeTerms: []
     ),
 
@@ -247,12 +251,12 @@ let appConditions: [AppCondition] = [
     ),
 
     // JetBrains IDEs (IntelliJ, PyCharm, WebStorm, etc.) share these roots
-    // with every other JetBrains product. Only the children that match this
-    // IDE (e.g. IntelliJIdea2025.2) may be offered; force-including the root
-    // would delete every other IDE's settings along with it.
+    // with every other JetBrains product. Only subfolders whose product prefix
+    // belongs to this IDE (e.g. IntelliJIdea2025.2) may be offered; the shared
+    // root and its shared caches (jcef*) are never rows.
     AppCondition(
         bundleID: "jetbrains",
-        includeTerms: ["jcef"],
+        includeTerms: [],
         excludeTerms: [],
         sharedContainerSubtrees: [
             "Library/Application Support/JetBrains",

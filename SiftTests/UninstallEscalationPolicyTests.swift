@@ -84,4 +84,49 @@ final class UninstallEscalationPolicyTests: XCTestCase {
             UninstallEscalationPolicy.allows(linked.appendingPathComponent("com.example.fixture.helper").path)
         )
     }
+
+    func testRefusesRelativeAndNULTerminatedPaths() {
+        let refused = [
+            "Applications/Fixture.app",
+            "Library/PrivilegedHelperTools/com.example.fixture.helper",
+            "/Applications/Fixture.app\0",
+            "/Library/PrivilegedHelperTools/com.example.fixture.helper\0",
+            "/Library/Application Support/Fixture\0App",
+        ]
+        for path in refused {
+            XCTAssertFalse(UninstallEscalationPolicy.allows(path), path)
+        }
+    }
+
+    func testNormalizesTrailingSlashInHome() {
+        XCTAssertTrue(
+            UninstallEscalationPolicy.allows(
+                "/Users/fixture/Applications/Fixture.app",
+                home: "/Users/fixture/"
+            )
+        )
+    }
+
+    func testRefusesCrashReporterApplicationSupport() {
+        XCTAssertFalse(UninstallEscalationPolicy.allows("/Library/Application Support/CrashReporter"))
+        XCTAssertFalse(
+            UninstallEscalationPolicy.allows("/Library/Application Support/CrashReporter/com.example.fixture")
+        )
+    }
+
+    func testPrivilegedHelperToolsChildMustBeAFile() {
+        XCTAssertFalse(
+            UninstallEscalationPolicy.allows(
+                "/Library/PrivilegedHelperTools/staging",
+                isDirectory: { _ in true }
+            ),
+            "A directory under PrivilegedHelperTools could carry another app's payload"
+        )
+        XCTAssertTrue(
+            UninstallEscalationPolicy.allows(
+                "/Library/PrivilegedHelperTools/com.example.fixture.helper",
+                isDirectory: { _ in false }
+            )
+        )
+    }
 }

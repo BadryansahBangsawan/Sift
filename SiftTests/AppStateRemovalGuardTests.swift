@@ -24,4 +24,37 @@ final class AppStateRemovalGuardTests: XCTestCase {
         )
         XCTAssertTrue(state.selectedFiles.isEmpty)
     }
+
+    func testAdministratorEscalationCoversEveryAllowedRootWithoutFullDiskAccess() {
+        let home = URL(fileURLWithPath: "/Users/fixture")
+        let allowed = [
+            "/Applications/Fixture.app",
+            "/Users/fixture/Applications/Fixture.app",
+            "/Library/PrivilegedHelperTools/com.example.fixture.helper",
+            "/Library/Extensions/FixtureDriver.kext",
+            "/Library/Internet Plug-Ins/FixturePlugin.plugin",
+            "/Library/Application Support/FixtureApp",
+            "/Library/LaunchDaemons/com.example.fixture.plist",
+            "/Library/LaunchAgents/com.example.fixture.plist",
+            "/private/var/db/receipts/com.example.fixture.bom",
+        ]
+        for path in allowed {
+            XCTAssertTrue(
+                AppState.isLikelyAdministratorRemovalPath(URL(fileURLWithPath: path), home: home),
+                path
+            )
+        }
+
+        let refused = [
+            "/Library/Application Support/Google",
+            "/Library/Application Support/CrashReporter",
+            "Library/PrivilegedHelperTools/com.example.fixture.helper",
+        ]
+        for path in refused {
+            XCTAssertFalse(
+                AppState.isLikelyAdministratorRemovalPath(URL(fileURLWithPath: path), home: home),
+                path
+            )
+        }
+    }
 }

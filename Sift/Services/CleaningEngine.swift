@@ -1157,7 +1157,7 @@ actor CleaningEngine {
     /// owns, and only their direct children. The shape rules live in
     /// `UninstallEscalationPolicy` so they can be tested without the cleaner.
     private func isSafeUninstallEscalationPath(_ path: String) -> Bool {
-        UninstallEscalationPolicy.allows(path)
+        UninstallEscalationPolicy.allows(path, home: homeDirectory.path)
     }
 
     private func isAppBundlePath(_ path: String, rootedAt root: String) -> Bool {

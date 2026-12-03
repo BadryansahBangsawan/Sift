@@ -52,6 +52,29 @@ class AppPathFinder {
     private let normalizedEntitlements: [String]
     private let normalizedTeamID: String?
 
+    /// On-disk product prefix used by JetBrains IDEs for their per-product
+    /// folders (`IntelliJIdea2025.2`, `IdeaIC2025.2`, `Rider2024.3`, ...).
+    /// The bundle id is the only reliable source: the app name often differs
+    /// (`IntelliJ IDEA CE` -> `IdeaIC`, `JetBrains Rider` -> `Rider`).
+    private static let jetBrainsProductPrefixes: [String: String] = [
+        "com.jetbrains.intellij": "IntelliJIdea",
+        "com.jetbrains.intellij.ce": "IdeaIC",
+        "com.jetbrains.pycharm": "PyCharm",
+        "com.jetbrains.pycharm.ce": "PyCharmCE",
+        "com.jetbrains.webstorm": "WebStorm",
+        "com.jetbrains.goland": "GoLand",
+        "com.jetbrains.clion": "CLion",
+        "com.jetbrains.rider": "Rider",
+        "com.jetbrains.phpstorm": "PhpStorm",
+        "com.jetbrains.rubymine": "RubyMine",
+        "com.jetbrains.datagrip": "DataGrip",
+        "com.jetbrains.dataspell": "DataSpell",
+        "com.jetbrains.rustrover": "RustRover",
+        "com.jetbrains.appcode": "AppCode",
+        "com.jetbrains.fleet": "Fleet"
+    ]
+    private let jetBrainsProductPrefix: String?
+
     // MARK: - Initialization
 
     init(
@@ -67,6 +90,9 @@ class AppPathFinder {
 
         self.normalizedBundleID = appInfo.bundleIdentifier.normalizedForMatching()
         self.bundleLastTwo = appInfo.bundleIdentifier.bundleLastTwoComponents
+        self.jetBrainsProductPrefix = AppPathFinder.jetBrainsProductPrefixes[
+            appInfo.bundleIdentifier.lowercased()
+        ]?.lowercased()
         self.normalizedAppName = appInfo.appName.normalizedForMatching()
         self.appNameLettersOnly = appInfo.appName.lettersOnly
         self.pathComponentName = appInfo.path.lastPathComponent
@@ -212,6 +238,12 @@ class AppPathFinder {
     /// Multi-level heuristic matcher. Returns true if the normalized filename
     /// belongs to the target app at the current sensitivity level.
     private func matchesApp(normalizedName: String, itemURL: URL) -> Bool {
+        // JetBrains products share three roots. Only this IDE's own product
+        // folder (a direct child whose name starts with the product prefix and
+        // a version) belongs to it; the shared root and its shared caches
+        // (jcef*) never do, in any sensitivity.
+        if let scoped = jetBrainsScopeMatch(itemURL) { return scoped }
+
         // Per-app condition overrides take priority. An exact bundle-id rule
         // wins over family rules: Chrome for Testing must not inherit Chrome's
         // exclusions just because its identifier ends with Chrome's.
@@ -282,6 +314,35 @@ class AppPathFinder {
         return false
     }
 
+    /// Returns nil when `itemURL` is not inside a shared JetBrains root, so
+    /// every other path keeps the normal matching rules.
+    private func jetBrainsScopeMatch(_ itemURL: URL) -> Bool? {
+        guard let prefix = jetBrainsProductPrefix else { return nil }
+        let itemPath = itemURL.standardizedFileURL.path
+
+        for condition in appConditions where bundleIDMatchesCondition(condition.bundleID) {
+            guard let subtrees = condition.sharedContainerSubtrees else { continue }
+            for subtree in subtrees {
+                let root = homeDirectory
+                    .appendingPathComponent(subtree)
+                    .standardizedFileURL
+                    .path
+                guard itemPath == root || itemPath.hasPrefix(root + "/") else { continue }
+                guard itemPath != root else { return false }
+
+                let relative = String(itemPath.dropFirst(root.count + 1))
+                let components = relative.split(separator: "/")
+                guard components.count == 1 else { return false }
+
+                let name = components[0].lowercased()
+                guard name.hasPrefix(prefix) else { return false }
+                let remainder = name.dropFirst(prefix.count)
+                return remainder.first.map { $0.isNumber } ?? false
+            }
+        }
+        return nil
+    }
+
     // MARK: - Skip Logic
 
     private func shouldSkipItem(_ normalizedName: String, at url: URL) -> Bool {
@@ -307,8 +368,9 @@ class AppPathFinder {
     private func discoverContainers() -> [URL] {
         var containers: [URL] = []
 
-        guard let containersPath = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)
-            .first?.appendingPathComponent("Containers") else { return containers }
+        let containersPath = homeDirectory
+            .appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("Containers", isDirectory: true)
 
         guard let dirs = try? FileManager.default.contentsOfDirectory(
             at: containersPath, includingPropertiesForKeys: nil, options: .skipsHiddenFiles

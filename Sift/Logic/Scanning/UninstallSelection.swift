@@ -29,10 +29,14 @@ enum UninstallSelection {
     /// True when the item provably belongs to `app`:
     /// - the app bundle itself;
     /// - a file or folder named exactly the bundle id;
-    /// - a file or folder whose name starts with `<bundle id>.` (prefs plist,
-    ///   `.savedState`, `.binarycookies`, ByHost `<id>.<UUID>.plist`, helper /
-    ///   ShipIt / receipt names);
+    /// - a known per-app artifact: `<bundle id>.plist` / `.savedState` /
+    ///   `.binarycookies` / `.bom`, ByHost `<id>.<UUID>.plist` (UUID shaped),
+    ///   or a `<bundle id>.helper*` / `.ShipIt*` helper;
     /// - a container whose MCM metadata identifier is the bundle id.
+    ///
+    /// An arbitrary `<bundle id>.*` sibling is *not* high confidence: another
+    /// app's identifier can share the prefix (e.g.
+    /// `org.mozilla.firefox.nightly`), so it stays listed but unselected.
     ///
     /// The metadata *creator* is deliberately not used: group containers are
     /// shared (e.g. `UBF8T346G9.Office`), and the creator is the app that
@@ -49,7 +53,7 @@ enum UninstallSelection {
 
         let name = url.lastPathComponent.lowercased()
         if name == bundleID { return true }
-        if name.hasPrefix(bundleID + ".") { return true }
+        if isKnownArtifactName(name, bundleID: bundleID) { return true }
 
         if let metadata = metadata(url),
            metadata.identifier?.lowercased() == bundleID {
@@ -57,6 +61,39 @@ enum UninstallSelection {
         }
 
         return false
+    }
+
+    /// Suffixes that only this app's own artifacts use. Compared against the
+    /// lowercased file name, starting after `<bundle id>.`.
+    private static func isKnownArtifactName(_ name: String, bundleID: String) -> Bool {
+        guard name.hasPrefix(bundleID + ".") else { return false }
+        let suffix = String(name.dropFirst(bundleID.count + 1))
+
+        switch suffix {
+        case "plist", "savedstate", "binarycookies", "bom":
+            return true
+        default:
+            break
+        }
+        if suffix.hasPrefix("helper") || suffix.hasPrefix("shipit") {
+            return true
+        }
+        return isByHostUUIDPlist(suffix)
+    }
+
+    /// ByHost preferences are `<bundle id>.<UUID>.plist`. Requiring the UUID
+    /// shape is what keeps `<bundle id>.nightly.plist` unselected.
+    private static func isByHostUUIDPlist(_ suffix: String) -> Bool {
+        let plistExtension = ".plist"
+        guard suffix.hasSuffix(plistExtension) else { return false }
+        let uuid = suffix.dropLast(plistExtension.count)
+        let groups = uuid.split(separator: "-", omittingEmptySubsequences: false)
+        let expectedLengths = [8, 4, 4, 4, 12]
+        guard groups.count == expectedLengths.count else { return false }
+        for (group, length) in zip(groups, expectedLengths) {
+            guard group.count == length, group.allSatisfy({ $0.isHexDigit }) else { return false }
+        }
+        return true
     }
 
     /// Reads the container manager metadata plist that every sandbox

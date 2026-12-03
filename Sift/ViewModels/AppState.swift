@@ -268,7 +268,7 @@ final class AppState: ObservableObject {
 
     init(
         performStartupTasks: Bool = true,
-        locationsProvider: @escaping () -> Locations = Locations.init,
+        locationsProvider: @escaping () -> Locations = { Locations() },
         appFileScanner: @escaping AppFileScanner = AppState.defaultAppFileScanner,
         appFileTrasher: @escaping AppFileTrasher = AppState.defaultAppFileTrasher,
         scanEngine: ScanEngine = ScanEngine(),
@@ -689,33 +689,16 @@ final class AppState: ObservableObject {
                 (nsError.code == Int(EACCES) || nsError.code == Int(EPERM)))
     }
 
-    private nonisolated static func isLikelyAdministratorRemovalPath(_ url: URL) -> Bool {
-        let path = (url.resolvingSymlinksInPath().path as NSString).standardizingPath
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-
-        return hasAppBundleComponent(path, rootedAt: "/Applications")
-            || hasAppBundleComponent(path, rootedAt: "\(home)/Applications")
-            || isDirectFile(path, in: "/private/var/db/receipts", extensions: ["plist", "bom"])
-            || isDirectFile(path, in: "/var/db/receipts", extensions: ["plist", "bom"])
-            || isDirectFile(path, in: "/Library/LaunchDaemons", extensions: ["plist"])
-            || isDirectFile(path, in: "/Library/LaunchAgents", extensions: ["plist"])
-    }
-
-    private nonisolated static func hasAppBundleComponent(_ path: String, rootedAt root: String) -> Bool {
-        let normalizedRoot = (root as NSString).standardizingPath
-        guard path != normalizedRoot else { return false }
-        let rootWithSeparator = normalizedRoot.hasSuffix("/") ? normalizedRoot : normalizedRoot + "/"
-        guard path.hasPrefix(rootWithSeparator) else { return false }
-        let relative = String(path.dropFirst(rootWithSeparator.count))
-        return relative.split(separator: "/").contains { component in
-            component.lowercased().hasSuffix(".app")
-        }
-    }
-
-    private nonisolated static func isDirectFile(_ path: String, in root: String, extensions: Set<String>) -> Bool {
-        let parent = ((path as NSString).deletingLastPathComponent as NSString).standardizingPath
-        guard parent == (root as NSString).standardizingPath else { return false }
-        return extensions.contains((path as NSString).pathExtension.lowercased())
+    /// Whether a path that macOS refuses to trash without administrator
+    /// rights may still be escalated. The allow-list lives in
+    /// `UninstallEscalationPolicy` so the scanner and the cleaner agree on
+    /// every owned root, including the ones added for kexts, privileged
+    /// helpers, Internet plug-ins and per-app Application Support folders.
+    nonisolated static func isLikelyAdministratorRemovalPath(
+        _ url: URL,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> Bool {
+        UninstallEscalationPolicy.allows(url.path, home: home.path)
     }
 
     private func pruneMissingInstalledApps() {

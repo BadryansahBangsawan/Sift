@@ -27,6 +27,15 @@ final class FixtureHome {
         }
     }
 
+    func makeFile(_ relativePath: String, contents: Data = Data()) throws {
+        let url = home.appendingPathComponent(relativePath)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try contents.write(to: url)
+    }
+
     func app(named name: String, bundleID: String) -> InstalledApp {
         InstalledApp(
             id: UUID(),
@@ -38,7 +47,11 @@ final class FixtureHome {
         )
     }
 
-    func scan(app: InstalledApp, timeout: TimeInterval = 20) -> Set<URL> {
+    func scan(
+        app: InstalledApp,
+        sensitivity: AppPathFinder.Sensitivity = .enhanced,
+        timeout: TimeInterval = 20
+    ) -> Set<URL> {
         let locations = Locations(homeDirectory: home.path)
         locations.appSearch.paths = locations.appSearch.paths.filter { $0.hasPrefix(home.path) }
         let info = AppPathFinder.AppInfo(
@@ -48,7 +61,12 @@ final class FixtureHome {
             entitlements: nil,
             teamIdentifier: nil
         )
-        let finder = AppPathFinder(appInfo: info, locations: locations, homeDirectory: home)
+        let finder = AppPathFinder(
+            appInfo: info,
+            locations: locations,
+            sensitivity: sensitivity,
+            homeDirectory: home
+        )
         let finished = XCTestExpectation(description: "app file scan")
         var result: Set<URL> = []
         finder.findPathsAsync { urls in
