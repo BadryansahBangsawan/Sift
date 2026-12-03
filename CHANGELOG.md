@@ -2,6 +2,47 @@
 
 All notable user-facing changes to Sift. Sift was called PureMac before 4.0.0.
 
+## 4.2.2
+
+### Changed
+
+- Uninstalling an app now preselects only leftovers that provably belong to
+  it: the app itself, files named by its bundle identifier with a known suffix
+  (preferences, saved state, cookies, receipts, ByHost preferences, helpers),
+  and containers whose metadata names the app. Other matches are still listed,
+  unselected, for you to review.
+- The uninstaller no longer looks in Documents, Desktop or `~/.config`, so a
+  folder such as `Documents/Zoom` with meeting recordings is never offered.
+- Privileged helpers, kernel extensions, Internet plug-ins and an app's own
+  folder in `/Library/Application Support` can now be removed with an
+  administrator password, with or without Full Disk Access. Apple and shared
+  vendor folders (Google, Microsoft, Adobe, JetBrains, Mozilla) are never
+  removed this way.
+- Gemini CLI temp files are no longer selected by default and move to the
+  Trash: Gemini CLI keeps chat transcripts and saved checkpoints there.
+- The pnpm global store is listed but no longer selected by default; run
+  `pnpm store prune` to remove only packages no project uses.
+- Sandbox caches that belong to macOS itself or to an app that is running are
+  listed but no longer selected by default.
+- `sift-cli clean` moves Xcode Archives to the Trash instead of deleting them,
+  and reports them separately from permanent removals, including in dry runs.
+- `sift-cli purge` also scans `~/Developer` by default.
+
+### Fixed
+
+- Uninstalling Chrome no longer offers Google Drive, Google Updater, Keystone
+  or Chrome for Testing data, and uninstalling Chrome for Testing no longer
+  offers Chrome's. Brave and Zoom no longer match unrelated files.
+- Uninstalling one JetBrains IDE no longer offers the folders of every other
+  JetBrains IDE; only its own versioned folders are listed.
+- npm cache cleaning no longer removes tools installed with `npx`; only npm's
+  download cache and logs are cleaned.
+- `sift-cli clean` no longer deletes global Dart tools in `~/.pub-cache/bin`;
+  the Flutter/Dart cache row covers only downloaded packages and is not
+  selected by default.
+- `sift-cli clean` now empties `~/Library/Saved Application State` instead of
+  removing the folder itself.
+
 ## 4.2.1
 
 ### Changed
