@@ -706,6 +706,9 @@
 "Deselect all" = "選択解除";
 "Select all %lld" = "%lld 件をすべて選択";
 "Review and remove" = "確認して削除";
+"%@ of %@ selected" = "%@ / %@ 件を選択中";
+"of %@" = "/ %@";
+"Mixed" = "混在";
 "%lld items in the Trash" = "ゴミ箱内の %lld 項目";
 "Finder empties the Trash. This can't be undone." = "Finder がゴミ箱を空にします。この操作は取り消せません。";
 "%@ total" = "合計 %@";

@@ -706,6 +706,9 @@
 "Deselect all" = "Скасувати вибір";
 "Select all %lld" = "Вибрати все (%lld)";
 "Review and remove" = "Переглянути й видалити";
+"%@ of %@ selected" = "Вибрано %@ з %@";
+"of %@" = "з %@";
+"Mixed" = "Змішане";
 "%lld items in the Trash" = "Об’єктів у Смітнику: %lld";
 "Finder empties the Trash. This can't be undone." = "Смітник очищує Finder. Цю дію неможливо скасувати.";
 "%@ total" = "усього %@";

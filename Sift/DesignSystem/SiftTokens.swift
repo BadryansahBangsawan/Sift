@@ -127,13 +127,27 @@ enum SiftColor {
     static let textPrimary = dynamic(dark: 0xF1EFEA, light: 0x17191B)
     static let textSecondary = dynamic(dark: 0x9AA1A6, light: 0x50575D)
     static let icon = dynamic(dark: 0x7F878D, light: 0x6A7177)
-    static let textTertiary = dynamic(dark: 0x6B7278, light: 0x7D848A)
+    static let textTertiary = dynamic(dark: textTertiaryHex.dark, light: textTertiaryHex.light)
     static let faint = dynamic(dark: 0x3A4046, light: 0xC2C6C9)
+    private static let textTertiaryHex: (dark: UInt32, light: UInt32) = (0x6B7278, 0x7D848A)
+    private static let redHex: (dark: UInt32, light: UInt32) = (0xF2554E, 0xC62828)
+
+    /// Tertiary text mixed toward `red`, for a Modified date that reddens
+    /// with age. `tint` 0 is plain tertiary text; see `ModifiedDateTint`.
+    static func modifiedText(tint: Double) -> Color {
+        guard tint > 0 else { return textTertiary }
+        return dynamic { dark in
+            NSColor(hex: dark ? textTertiaryHex.dark : textTertiaryHex.light)
+                .mixed(with: NSColor(hex: dark ? redHex.dark : redHex.light), CGFloat(tint))
+        }
+    }
 
     // Status
     static let success = dynamic(dark: 0x4FD08B, light: 0x1F8A50)
     static let successBackground = dynamic(dark: 0x16241D, light: 0xE3F4EA)
     static let warning = dynamic(dark: 0xF08A4B, light: 0xB9551A)
+    /// A true red, used for text only: old Modified dates lean toward it.
+    static let red = dynamic(dark: redHex.dark, light: redHex.light)
     static let warningBackground = dynamic(dark: 0x2A1A12, light: 0xFCEBDF)
     static let warningStroke = dynamic(dark: 0x5A3420, light: 0xF1C7AB)
     static let info = dynamic(dark: 0x4CA3E6, light: 0x2468B3)

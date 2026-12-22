@@ -517,19 +517,8 @@ private struct SiftCheckbox: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: SiftRadius.checkbox, style: .continuous)
-                    .fill(fill)
-                RoundedRectangle(cornerRadius: SiftRadius.checkbox, style: .continuous)
-                    .strokeBorder(configuration.isOn ? .clear : (hovering ? SiftColor.accent : SiftColor.checkboxStroke), lineWidth: 1.5)
-                if configuration.isOn {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(SiftColor.onAccent)
-                }
-            }
-            .frame(width: 20, height: 20)
-            .onHover { hovering = $0 }
+            SiftCheckboxBox(isOn: configuration.isOn, isMixed: configuration.isMixed, hovering: hovering)
+                .onHover { hovering = $0 }
             configuration.label
         }
         .contentShape(Rectangle())
@@ -538,10 +527,66 @@ private struct SiftCheckbox: View {
             Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.checkbox)
         }
     }
+}
+
+/// The 20×20 box itself: empty, checked, or a dash for the mixed state.
+private struct SiftCheckboxBox: View {
+    let isOn: Bool
+    var isMixed = false
+    let hovering: Bool
+
+    private var filled: Bool { isOn || isMixed }
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: SiftRadius.checkbox, style: .continuous)
+                .fill(fill)
+            RoundedRectangle(cornerRadius: SiftRadius.checkbox, style: .continuous)
+                .strokeBorder(filled ? .clear : (hovering ? SiftColor.accent : SiftColor.checkboxStroke), lineWidth: 1.5)
+            if filled {
+                Image(systemName: isMixed ? "minus" : "checkmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(SiftColor.onAccent)
+            }
+        }
+        .frame(width: 20, height: 20)
+    }
 
     private var fill: Color {
-        if configuration.isOn { return hovering ? SiftColor.accentHover : SiftColor.accent }
+        if filled { return hovering ? SiftColor.accentHover : SiftColor.accent }
         return hovering ? SiftColor.control : SiftColor.checkboxFill
+    }
+}
+
+/// The select-all checkbox above a list: empty, checked, or a dash when only
+/// some rows are selected. The caller decides what a click does, because a
+/// mixed box clears the selection instead of completing it (`SelectAllRule`).
+struct SiftSelectAllCheckbox: View {
+    let state: SelectAllState
+    let action: () -> Void
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            SiftCheckboxBox(isOn: state == .all, isMixed: state == .some, hovering: hovering)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.45)
+        .onHover { hovering = $0 }
+        .help(SelectAllRule.selectsOnClick(state) ? Text("Select all") : Text("Deselect all"))
+        .accessibilityRepresentation {
+            let toggle = Toggle(isOn: Binding(get: { state == .all }, set: { _ in action() })) {
+                Text("Select all")
+            }
+            .toggleStyle(.checkbox)
+            if state == .some {
+                toggle.accessibilityValue(Text("Mixed"))
+            } else {
+                toggle
+            }
+        }
     }
 }
 

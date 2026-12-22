@@ -706,6 +706,9 @@
 "Deselect all" = "Снять выделение";
 "Select all %lld" = "Выбрать все (%lld)";
 "Review and remove" = "Проверить и удалить";
+"%@ of %@ selected" = "Выбрано %@ из %@";
+"of %@" = "из %@";
+"Mixed" = "Смешанное";
 "%lld items in the Trash" = "Объектов в Корзине: %lld";
 "Finder empties the Trash. This can't be undone." = "Корзину очищает Finder. Это действие нельзя отменить.";
 "%@ total" = "всего %@";

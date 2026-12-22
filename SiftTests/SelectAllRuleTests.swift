@@ -1,40 +1,47 @@
 import XCTest
 @testable import Sift
 
-/// The selection bar carries the selected count in a 28 pt circle. From four
-/// digits on ("1000") the text no longer fits, so it wrapped and the pill grew
-/// into a tall oval. Numbers stay on one line in a capsule that widens.
-final class SelectionBadgeTests: XCTestCase {
-    func testShortCountsKeepTheCircle() {
-        XCTAssertEqual(SelectionBadgeRule.horizontalPadding(for: 0), 0)
-        XCTAssertEqual(SelectionBadgeRule.horizontalPadding(for: 9), 0)
-        XCTAssertEqual(SelectionBadgeRule.horizontalPadding(for: 99), 0)
+/// The select-all checkbox above a cleanup list replaced the footer's
+/// "Select all N" button. It shows three states and a click from any selected
+/// state clears the rows.
+final class SelectAllRuleTests: XCTestCase {
+    func testNoSelectionIsUnchecked() {
+        XCTAssertEqual(SelectAllRule.state(selected: 0, total: 12), .none)
     }
 
-    func testFourAndFiveDigitCountsGetRoom() {
-        XCTAssertGreaterThan(SelectionBadgeRule.horizontalPadding(for: 100), 0)
-        XCTAssertGreaterThanOrEqual(SelectionBadgeRule.horizontalPadding(for: 1_000), 8)
-        XCTAssertGreaterThanOrEqual(SelectionBadgeRule.horizontalPadding(for: 12_345), 8)
+    func testEveryRowSelectedIsChecked() {
+        XCTAssertEqual(SelectAllRule.state(selected: 12, total: 12), .all)
+        XCTAssertEqual(SelectAllRule.state(selected: 1, total: 1), .all)
     }
 
-    func testTheBadgeKeepsAOneLineHeight() {
-        XCTAssertEqual(SelectionBadgeRule.minimumSize, 28)
-        XCTAssertGreaterThan(SelectionBadgeRule.minimumSize, 0)
+    func testAPartialSelectionIsMixed() {
+        XCTAssertEqual(SelectAllRule.state(selected: 1, total: 12), .some)
+        XCTAssertEqual(SelectAllRule.state(selected: 11, total: 12), .some)
     }
 
-    /// The two-digit case still fills the circle exactly, so the badge looks
-    /// unchanged until it has to grow.
-    func testTwoDigitsFillTheCircle() {
-        XCTAssertEqual(SelectionBadgeRule.horizontalPadding(for: 99), 0)
-        XCTAssertLessThan(SelectionBadgeRule.horizontalPadding(for: 100), SelectionBadgeRule.minimumSize)
+    /// With no rows, "all of them" must not read as checked.
+    func testAnEmptyListIsUnchecked() {
+        XCTAssertEqual(SelectAllRule.state(selected: 0, total: 0), .none)
     }
 
-    /// The widening stops after the first step: five digits use the same
-    /// padding as four and the text scales instead of stretching the bar.
-    func testWideningIsOneStep() {
-        XCTAssertEqual(
-            SelectionBadgeRule.horizontalPadding(for: 9_999),
-            SelectionBadgeRule.horizontalPadding(for: 1_000)
-        )
+    func testAClickWithNothingSelectedSelectsAll() {
+        XCTAssertTrue(SelectAllRule.selectsOnClick(.none))
+    }
+
+    func testAClickWithAnySelectionDeselectsAll() {
+        XCTAssertFalse(SelectAllRule.selectsOnClick(.some))
+        XCTAssertFalse(SelectAllRule.selectsOnClick(.all))
+    }
+
+    /// A mixed box clears on the first click and fills on the second.
+    func testClickingAMixedBoxClearsThenSelectsAll() {
+        var selected = 5
+        var seen: [Int] = []
+        for _ in 0..<2 {
+            let state = SelectAllRule.state(selected: selected, total: 12)
+            selected = SelectAllRule.selectsOnClick(state) ? 12 : 0
+            seen.append(selected)
+        }
+        XCTAssertEqual(seen, [0, 12])
     }
 }

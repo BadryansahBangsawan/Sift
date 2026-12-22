@@ -706,6 +706,9 @@
 "Deselect all" = "Deselect all";
 "Select all %lld" = "Select all %lld";
 "Review and remove" = "Review and remove";
+"%@ of %@ selected" = "%@ of %@ selected";
+"of %@" = "of %@";
+"Mixed" = "Mixed";
 "%lld items in the Trash" = "%lld items in the Trash";
 "Finder empties the Trash. This can't be undone." = "Finder empties the Trash. This can't be undone.";
 "%@ total" = "%@ total";

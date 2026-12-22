@@ -706,6 +706,9 @@
 "Deselect all" = "إلغاء تحديد الكل";
 "Select all %lld" = "تحديد الكل (%lld)";
 "Review and remove" = "مراجعة وإزالة";
+"%@ of %@ selected" = "تم تحديد %@ من %@";
+"of %@" = "من %@";
+"Mixed" = "مختلط";
 "%lld items in the Trash" = "%lld عنصر في سلة المهملات";
 "Finder empties the Trash. This can't be undone." = "يُفرغ Finder سلة المهملات. لا يمكن التراجع عن هذا الإجراء.";
 "%@ total" = "الإجمالي %@";

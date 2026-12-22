@@ -700,6 +700,9 @@
 "Deselect all" = "Tout désélectionner";
 "Select all %lld" = "Tout sélectionner (%lld)";
 "Review and remove" = "Vérifier et supprimer";
+"%@ of %@ selected" = "%@ sur %@ sélectionnés";
+"of %@" = "sur %@";
+"Mixed" = "Mixte";
 "%lld items in the Trash" = "%lld éléments dans la corbeille";
 "Finder empties the Trash. This can't be undone." = "Le Finder vide la corbeille. Cette action est irréversible.";
 "%@ total" = "%@ au total";
