@@ -287,7 +287,7 @@ struct ProjectJunkView: View {
             Spacer()
             if let modifiedAt = artifact.modifiedAt {
                 Text(modifiedAt, style: .date)
-                    .siftStyle(.label)
+                    .font(.sift(12))
                     .foregroundStyle(SiftColor.modifiedText(tint: ModifiedDateTint.fraction(modified: modifiedAt)))
             }
             Text(format(artifact.size))
