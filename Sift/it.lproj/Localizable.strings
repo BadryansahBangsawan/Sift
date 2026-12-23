@@ -706,6 +706,9 @@
 "Deselect all" = "Deseleziona tutto";
 "Select all %lld" = "Seleziona tutti i %lld";
 "Review and remove" = "Esamina e rimuovi";
+"%@ of %@ selected" = "%@ di %@ selezionati";
+"of %@" = "di %@";
+"Mixed" = "Misto";
 "%lld items in the Trash" = "%lld elementi nel Cestino";
 "Finder empties the Trash. This can't be undone." = "Il Cestino viene svuotato dal Finder. L'operazione non può essere annullata.";
 "%@ total" = "%@ totali";

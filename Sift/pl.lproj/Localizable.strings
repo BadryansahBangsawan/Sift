@@ -706,6 +706,9 @@
 "Deselect all" = "Odznacz wszystko";
 "Select all %lld" = "Zaznacz wszystkie (%lld)";
 "Review and remove" = "Przejrzyj i usuń";
+"%@ of %@ selected" = "Zaznaczono %@ z %@";
+"of %@" = "z %@";
+"Mixed" = "Mieszane";
 "%lld items in the Trash" = "%lld elementów w koszu";
 "Finder empties the Trash. This can't be undone." = "Finder opróżni kosz. Tej operacji nie można cofnąć.";
 "%@ total" = "%@ łącznie";

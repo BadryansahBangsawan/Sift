@@ -706,6 +706,9 @@
 "Deselect all" = "取消全選";
 "Select all %lld" = "全選 %lld 個項目";
 "Review and remove" = "檢視並清理";
+"%@ of %@ selected" = "已選取 %@ / %@ 個";
+"of %@" = "共 %@";
+"Mixed" = "混合";
 "%lld items in the Trash" = "垃圾桶中有 %lld 個項目";
 "Finder empties the Trash. This can't be undone." = "Finder 將清空垃圾桶。此動作無法復原。";
 "%@ total" = "共 %@";

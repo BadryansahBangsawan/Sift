@@ -201,18 +201,38 @@ struct ProjectJunkView: View {
     }
 
     private func resultContent(_ result: ProjectJunkScanResult) -> some View {
-        ScrollView {
-            LazyVStack(spacing: SiftSpacing.gutter) {
-                ForEach(groups(result)) { group in
-                    projectCard(group)
+        VStack(spacing: SiftSpacing.gutter) {
+            selectAllRow(result.artifacts)
+            ScrollView {
+                LazyVStack(spacing: SiftSpacing.gutter) {
+                    ForEach(groups(result)) { group in
+                        projectCard(group)
+                    }
+                    if !result.skipped.isEmpty {
+                        skippedCard(result.skipped)
+                    }
                 }
-                if !result.skipped.isEmpty {
-                    skippedCard(result.skipped)
-                }
+                .padding(.vertical, 1)
             }
-            .padding(.vertical, 1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Select-all for every listed folder, lined up with the row checkboxes.
+    private func selectAllRow(_ artifacts: [ProjectArtifact]) -> some View {
+        let ids = Set(artifacts.map(\.id))
+        let state = SelectAllRule.state(selected: selectedIDs.intersection(ids).count, total: ids.count)
+        return HStack(spacing: 14) {
+            SiftSelectAllCheckbox(state: state) {
+                if SelectAllRule.selectsOnClick(state) { selectedIDs.formUnion(ids) } else { selectedIDs.subtract(ids) }
+            }
+            .disabled(isMovingToTrash)
+            Text("Select all")
+                .siftStyle(.label)
+                .accessibilityHidden(true)
+            Spacer()
+        }
+        .padding(.horizontal, SiftSpacing.cardPadding + 14)
     }
 
     private func projectCard(_ group: ProjectGroup) -> some View {
@@ -267,7 +287,8 @@ struct ProjectJunkView: View {
             Spacer()
             if let modifiedAt = artifact.modifiedAt {
                 Text(modifiedAt, style: .date)
-                    .siftStyle(.label)
+                    .font(.sift(12))
+                    .foregroundStyle(SiftColor.modifiedText(tint: ModifiedDateTint.fraction(modified: modifiedAt)))
             }
             Text(format(artifact.size))
                 .font(.siftDisplay(16, weight: 600).monospacedDigit())
@@ -331,42 +352,36 @@ struct ProjectJunkView: View {
     }
 
     private var selectionBar: some View {
-        HStack(spacing: 14) {
-            SiftIcon.trash2.image(14)
-                .foregroundStyle(selectedIDs.isEmpty ? SiftColor.textTertiary : SiftColor.onAccent)
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(selectedIDs.isEmpty ? SiftColor.track : SiftColor.accent))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(selectedIDs.isEmpty ? "Nothing selected" : "\(selectedIDs.count) selected")
-                    .font(.sift(13.5, weight: 500).monospacedDigit())
-                    .foregroundStyle(SiftColor.textPrimary)
-                Text(selectedIDs.isEmpty ? "Select the folders you want to remove" : "\(format(selectedSize)) will move to Trash")
-                    .siftStyle(.label)
-            }
-            Spacer()
-            if !selectedIDs.isEmpty {
-                Button("Clear Selection") { selectedIDs.removeAll() }
-                    .buttonStyle(.sift(.quiet))
-                    .disabled(isMovingToTrash)
-            }
-            Button {
-                showsTrashConfirmation = true
-            } label: {
-                if isMovingToTrash {
-                    ProgressView().controlSize(.small).frame(minWidth: 100)
-                } else {
-                    Label("Move to Trash", systemImage: "trash")
+        let artifacts = result?.artifacts ?? []
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 14) {
+                SiftSelectionSummary(
+                    selectedCount: selectedIDs.count,
+                    totalCount: artifacts.count,
+                    selectedSize: selectedSize,
+                    totalSize: artifacts.reduce(0) { $0 + $1.size }
+                )
+                Spacer(minLength: 12)
+                Button {
+                    showsTrashConfirmation = true
+                } label: {
+                    if isMovingToTrash {
+                        ProgressView().controlSize(.small).frame(minWidth: 100)
+                    } else {
+                        Label("Move to Trash", systemImage: "trash")
+                    }
                 }
+                .buttonStyle(.siftPrimary)
+                .disabled(selectedIDs.isEmpty || isMovingToTrash || state == .scanning)
             }
-            .buttonStyle(.siftPrimary)
-            .disabled(selectedIDs.isEmpty || isMovingToTrash || state == .scanning)
+            .frame(height: 46)
+            Text(selectedIDs.isEmpty ? "Select the folders you want to remove" : "\(format(selectedSize)) will move to Trash")
+                .siftStyle(.label)
+                .lineLimit(1)
         }
         .padding(.leading, 18)
         .padding(.trailing, 12)
-        .frame(height: 64)
-        .background(Capsule(style: .continuous).fill(SiftColor.control))
-        .overlay(Capsule(style: .continuous).strokeBorder(SiftColor.controlStroke, lineWidth: 1))
+        .padding(.bottom, 4)
     }
 
     // MARK: Actions

@@ -709,6 +709,9 @@
 "Deselect all" = "Auswahl aufheben";
 "Select all %lld" = "Alle %lld auswählen";
 "Review and remove" = "Prüfen und entfernen";
+"%@ of %@ selected" = "%@ von %@ ausgewählt";
+"of %@" = "von %@";
+"Mixed" = "Gemischt";
 "%lld items in the Trash" = "%lld Objekte im Papierkorb";
 "Finder empties the Trash. This can't be undone." = "Der Finder entleert den Papierkorb. Dies kann nicht rückgängig gemacht werden.";
 "%@ total" = "%@ gesamt";

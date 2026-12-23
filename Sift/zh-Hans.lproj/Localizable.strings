@@ -705,6 +705,9 @@
 "Deselect all" = "取消全选";
 "Select all %lld" = "全选 %lld 项";
 "Review and remove" = "查看并清理";
+"%@ of %@ selected" = "已选择 %@ / %@ 项";
+"of %@" = "共 %@";
+"Mixed" = "混合";
 "%lld items in the Trash" = "废纸篓中有 %lld 项";
 "Finder empties the Trash. This can't be undone." = "访达将清倒废纸篓。此操作无法撤销。";
 "%@ total" = "共 %@";

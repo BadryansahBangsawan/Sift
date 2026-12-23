@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A cleanup screen, built to the design's Installers frame: header, filter
-/// toolbar, the item list and a floating selection bar. System junk and
+/// toolbar, the item list and a selection footer. System junk and
 /// Developer caches list every category of their group together. The Trash
 /// is read-only here and can only be emptied through Finder.
 struct CategoryDetailView: View {
@@ -38,7 +38,6 @@ struct CategoryDetailView: View {
     private var selectedItems: [CleanableItem] {
         isTrash ? [] : filter.ordered(allItems.filter(appState.isItemSelected))
     }
-    private var selectedSize: Int64 { selectedItems.reduce(0) { $0 + $1.size } }
     private var isScanning: Bool {
         if case .scanning = appState.scanState { return true }
         return false
@@ -189,22 +188,8 @@ struct CategoryDetailView: View {
             }
             pill(.sort, icon: .arrowDownWideNarrow, label: Text(LocalizedStringKey(filter.order.rawValue)))
             Spacer(minLength: 8)
-            countSummary
-                .font(.siftMono(11.5))
-                .foregroundStyle(SiftColor.textTertiary)
-                .lineLimit(1)
-                .layoutPriority(-1)
         }
         .disabled(appState.scanState.isActive)
-    }
-
-    private var countSummary: Text {
-        let visible = visibleItems
-        let size = SiftFormat.bytes(visible.reduce(0) { $0 + $1.size })
-        if visible.count == allItems.count {
-            return Text("\(visible.count) items, \(size)")
-        }
-        return Text("\(visible.count) of \(allItems.count) items, \(size)")
     }
 
     private var activePreset: CleanupFilterPreset? {
@@ -401,7 +386,7 @@ struct CategoryDetailView: View {
 
     private var columnHeader: some View {
         HStack(spacing: 14) {
-            if !isTrash { Color.clear.frame(width: 20) }
+            if !isTrash { selectAllBox }
             Color.clear.frame(width: 36)
             columnTitle(Text("Name"), sorted: filter.order == .name ? true : nil)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -412,6 +397,20 @@ struct CategoryDetailView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 36)
+    }
+
+    /// Selects or clears the rows the filters currently show. Selected rows
+    /// hidden by a filter are left as they are.
+    private var selectAllBox: some View {
+        let visible = visibleItems
+        let state = SelectAllRule.state(
+            selected: visible.filter(appState.isItemSelected).count,
+            total: visible.count
+        )
+        return SiftSelectAllCheckbox(state: state) {
+            appState.setSelection(SelectAllRule.selectsOnClick(state), for: visible)
+        }
+        .disabled(visible.isEmpty || appState.scanState.isActive)
     }
 
     /// `sorted`: nil when the list is not sorted by this column, true when
@@ -430,72 +429,53 @@ struct CategoryDetailView: View {
     // MARK: - Selection bar
 
     private var selectionBar: some View {
-        let visible = visibleItems
-        let visibleIDs = Set(visible.map(\.id))
+        let visibleIDs = Set(visibleItems.map(\.id))
         let selected = selectedItems
         let hiddenCount = selected.filter { !visibleIDs.contains($0.id) }.count
-        let allVisibleSelected = !visible.isEmpty && visible.allSatisfy(appState.isItemSelected)
         let confirms = appState.confirmBeforeDelete
-        return HStack(spacing: 14) {
-            Text(verbatim: "\(selected.count)")
-                .font(.sift(12, weight: 700))
-                .foregroundStyle(selected.isEmpty ? SiftColor.textTertiary : SiftColor.onAccent)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, SelectionBadgeRule.horizontalPadding(for: selected.count))
-                .frame(minWidth: SelectionBadgeRule.minimumSize, minHeight: SelectionBadgeRule.minimumSize)
-                .background(Capsule().fill(selected.isEmpty ? SiftColor.track : SiftColor.accent))
-            Text("selected")
-                .font(.sift(13.5, weight: 500))
-                .foregroundStyle(SiftColor.textPrimary)
-            Text(verbatim: SiftFormat.bytes(selectedSize))
-                .font(.siftMono(12.5))
-                .foregroundStyle(SiftColor.accent)
-            Group {
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 14) {
+                // Totals count every item, filtered out or not.
+                SiftSelectionSummary(
+                    selectedCount: selected.count,
+                    totalCount: allItems.count,
+                    selectedSize: selected.reduce(0) { $0 + $1.size },
+                    totalSize: allItems.reduce(0) { $0 + $1.size }
+                )
+                Spacer(minLength: 12)
+                Button {
+                    if confirms {
+                        pendingReview = CleanupSelection(items: selected)
+                    } else {
+                        remove(selected)
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        SiftIcon.trash2.image(15)
+                        Text("Review and remove").font(.sift(13))
+                        if confirms { SiftKeyHint("⏎", onAccent: true) }
+                    }
+                }
+                .buttonStyle(.siftPrimary)
+                // Return would otherwise remove straight from the search field.
+                .keyboardShortcut(confirms ? .defaultAction : nil)
+                .disabled(selected.isEmpty || appState.scanState.isActive)
+                .accessibilityIdentifier("category.reviewRemoval")
+            }
+            .frame(height: 46)
+            VStack(alignment: .leading, spacing: 0) {
                 if hiddenCount > 0 {
                     Text("Includes \(hiddenCount) selected items hidden by filters.")
-                } else {
-                    Text("Cleanup permanently removes files unless marked Move to Trash.")
                 }
+                Text("Cleanup permanently removes files unless marked Move to Trash.")
             }
             .font(.sift(12))
             .foregroundStyle(SiftColor.textTertiary)
             .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                appState.setSelection(!allVisibleSelected, for: visible)
-            } label: {
-                (allVisibleSelected ? Text("Deselect all") : Text("Select all \(visible.count)"))
-                    .foregroundColor(SiftColor.textSecondary)
-            }
-            .buttonStyle(.sift(.quiet))
-            .disabled(visible.isEmpty || appState.scanState.isActive)
-            Button {
-                if confirms {
-                    pendingReview = CleanupSelection(items: selected)
-                } else {
-                    remove(selected)
-                }
-            } label: {
-                HStack(spacing: 10) {
-                    SiftIcon.trash2.image(15)
-                    Text("Review and remove").font(.sift(13))
-                    if confirms { SiftKeyHint("⏎", onAccent: true) }
-                }
-            }
-            .buttonStyle(.siftPrimary)
-            // Return would otherwise remove straight from the search field.
-            .keyboardShortcut(confirms ? .defaultAction : nil)
-            .disabled(selected.isEmpty || appState.scanState.isActive)
-            .accessibilityIdentifier("category.reviewRemoval")
         }
         .padding(.leading, 22)
         .padding(.trailing, 12)
-        .frame(height: 64)
-        .background(Capsule(style: .continuous).fill(SiftColor.control))
-        .overlay(Capsule(style: .continuous).strokeBorder(SiftColor.controlStroke, lineWidth: 1))
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0.3 : 0.07), radius: 16, y: 12)
+        .padding(.bottom, 4)
     }
 
     private func remove(_ items: [CleanableItem]) {
@@ -621,19 +601,6 @@ final class VisibleItemsCache {
     }
 }
 
-/// Width rule for the selected-count badge.
-///
-/// One and two digits sit in a 28 pt circle. From three digits the text needs
-/// more room than the circle gives and wrapped into a tall oval, so the badge
-/// widens into a capsule that keeps the count on one line.
-enum SelectionBadgeRule {
-    static let minimumSize: CGFloat = 28
-
-    static func horizontalPadding(for count: Int) -> CGFloat {
-        count > 99 ? 8 : 0
-    }
-}
-
 // MARK: - Row
 
 private struct CleanupFileRow: View {
@@ -706,7 +673,7 @@ private struct CleanupFileRow: View {
                 }
             }
             .font(.sift(12))
-            .foregroundStyle(SiftColor.textTertiary)
+            .foregroundStyle(SiftColor.modifiedText(tint: ModifiedDateTint.fraction(modified: item.lastModified)))
             .lineLimit(1)
             .frame(width: 130, alignment: .leading)
             Text(item.formattedSize)
